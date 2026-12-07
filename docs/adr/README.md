@@ -1,0 +1,20 @@
+# Architecture decision records
+
+Numbers follow the plan in the blueprint. Records for later releases are written when that
+work lands.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 1 | [Clean Architecture with four projects](0001-clean-architecture.md) | Accepted |
+| 2 | Bookings inside the ClassSession aggregate | v0.2 |
+| 3 | Simplified CQRS: one database, read handlers in Infrastructure | v0.2 |
+| 4 | [No mediator library; DI decorators](0004-no-mediator-library.md) | Accepted |
+| 5 | [Result pattern for expected failures](0005-result-pattern.md) | Accepted |
+| 6 | Optimistic concurrency with root update plus filtered unique index | v0.2 |
+| 7 | Transactional outbox, at-least-once delivery, idempotent handlers | v0.4 |
+| 8 | [Controllers for the business API, minimal APIs for edge endpoints](0008-controllers-and-minimal-apis.md) | Accepted |
+| 9 | SQL Server and EF Core | v0.2 |
+| 10 | Keycloak for identity, tenant from a token claim | v0.3 |
+| 11 | [Test library choices](0011-test-libraries.md) | Accepted |
+| 12 | FluentValidation for use-case validation | v0.2 |
+| 13 | [Azure free-tier hosting; background jobs off by default](0013-free-tier-hosting-jobs-off.md) | Accepted |

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GymBooking.Domain\GymBooking.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The core of the system: no project references and no NuGet packages, on purpose. -->
+
+</Project>

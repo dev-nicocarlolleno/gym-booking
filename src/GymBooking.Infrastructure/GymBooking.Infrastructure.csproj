@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Implements the Application ports: persistence, read-side queries, identity, background jobs. -->
+  <ItemGroup>
+    <ProjectReference Include="..\GymBooking.Application\GymBooking.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Hosting, options and (later) authentication come from the shared framework. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>
