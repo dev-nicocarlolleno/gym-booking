@@ -78,7 +78,11 @@ public sealed record BookingPolicy
     public bool IsBookingOpen(DateTimeOffset sessionStartUtc, DateTimeOffset now) =>
         now >= sessionStartUtc - BookingWindow;
 
-    public bool IsLateCancellation(DateTimeOffset sessionStartUtc, DateTimeOffset now) =>
+    /// <summary>
+    /// True once the cancellation cutoff has passed. Cancelling a seat now is a late cancellation,
+    /// and a seat given to a waitlisted member now is short notice.
+    /// </summary>
+    public bool IsPastCancellationCutoff(DateTimeOffset sessionStartUtc, DateTimeOffset now) =>
         now > sessionStartUtc - CancellationCutoff;
 
     public bool IsCheckInOpen(DateTimeOffset sessionStartUtc, DateTimeOffset now) =>

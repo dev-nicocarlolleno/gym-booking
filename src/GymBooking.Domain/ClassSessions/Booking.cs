@@ -30,6 +30,12 @@ public sealed class Booking : Entity<BookingId>
 
     public DateTimeOffset StatusChangedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Promoted from the waitlist after the cancellation cutoff. The member may not have seen the
+    /// notice in time, so not showing up is not held against them.
+    /// </summary>
+    public bool PromotedOnShortNotice { get; private set; }
+
     /// <summary>Confirmed or waitlisted: the member is still expected or still waiting.</summary>
     public bool IsActive => Status is BookingStatus.Confirmed or BookingStatus.Waitlisted;
 
@@ -46,6 +52,12 @@ public sealed class Booking : Entity<BookingId>
 
     internal static Booking Create(MemberId memberId, BookingStatus status, int sequence, DateTimeOffset now) =>
         new(BookingId.New(), memberId, status, sequence, now);
+
+    internal void Promote(bool onShortNotice, DateTimeOffset now)
+    {
+        TransitionTo(BookingStatus.Confirmed, now);
+        PromotedOnShortNotice = onShortNotice;
+    }
 
     /// <summary>
     /// Moves the booking to <paramref name="next"/>. <see cref="ClassSession"/> checks the

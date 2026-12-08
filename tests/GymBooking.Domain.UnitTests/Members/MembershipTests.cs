@@ -36,10 +36,29 @@ public sealed class MembershipTests
     [Fact]
     public void RenewUntil_KeepsTheStartAndReturnsANewMembership()
     {
-        var renewed = January.RenewUntil(January.ValidUntilUtc.AddMonths(1)).Value;
+        var renewed = January.RenewUntil(January.ValidUntilUtc.AddMonths(1), now: January.ValidFromUtc.AddDays(10)).Value;
 
         renewed.ValidFromUtc.ShouldBe(January.ValidFromUtc);
         renewed.ShouldNotBeSameAs(January);
         January.ValidUntilUtc.ShouldBe(new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void RenewUntil_AfterTheMembershipLapsed_StartsAtTheRenewal_SoTheGapIsNotCovered()
+    {
+        var june1 = new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var renewed = January.RenewUntil(june1.AddMonths(1), now: june1).Value;
+
+        renewed.ValidFromUtc.ShouldBe(june1);
+        renewed.IsActiveAt(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RenewUntil_EndingBeforeNow_Fails()
+    {
+        var june1 = new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
+        January.RenewUntil(june1.AddDays(-1), now: june1).Error.ShouldBe(MemberErrors.RenewalMustExtendMembership);
     }
 }

@@ -20,7 +20,7 @@ public static class MemberErrors
         "Member.InvalidMembershipPeriod", "A membership must end after it starts.");
 
     public static readonly Error RenewalMustExtendMembership = Error.Validation(
-        "Member.RenewalMustExtendMembership", "A renewal must end after the current membership ends.");
+        "Member.RenewalMustExtendMembership", "A renewal must end after both the current membership and today.");
 
     public static readonly Error AlreadySuspended = Error.Conflict(
         "Member.AlreadySuspended", "The member is already suspended.");

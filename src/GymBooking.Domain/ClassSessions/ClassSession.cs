@@ -17,7 +17,6 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
     public const int MaxCancellationReasonLength = 500;
 
     private readonly List<Booking> _bookings = [];
-    private int _lastBookingSequence;
 
     private ClassSession(
         ClassSessionId id,
@@ -103,11 +102,12 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
     /// <summary>
     /// Books a seat for the member, or a waitlist place when the class is full.
     /// The member is passed in for its id, gym and membership; the session keeps only the id.
+    /// The gym supplies the booking policy, so only this session's own rules can apply.
     /// </summary>
-    public Result<BookingId> Book(Member member, BookingPolicy policy, DateTimeOffset now)
+    public Result<BookingId> Book(Member member, Gym gym, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(member);
-        ArgumentNullException.ThrowIfNull(policy);
+        var policy = PolicyOf(gym);
 
         if (member.GymId != GymId)
         {
@@ -158,11 +158,14 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
 
     /// <summary>
     /// Cancels a seat or waitlist place before the class starts. Cancelling a seat after the
-    /// policy's cutoff is a late cancellation. A freed seat goes to the first member on the waitlist.
+    /// policy's cutoff is a late cancellation. A freed seat goes to the first waitlisted member who
+    /// can still book; <paramref name="waitlistedMembers"/> lets the session check that, and members
+    /// missing from it are treated as unable to book.
     /// </summary>
-    public Result CancelBooking(BookingId bookingId, BookingPolicy policy, DateTimeOffset now)
+    public Result CancelBooking(BookingId bookingId, Gym gym, IEnumerable<Member> waitlistedMembers, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(waitlistedMembers);
+        var policy = PolicyOf(gym);
 
         if (Status != ClassSessionStatus.Scheduled)
         {
@@ -181,7 +184,7 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
         }
 
         var freesSeat = booking.Status == BookingStatus.Confirmed;
-        var isLate = freesSeat && policy.IsLateCancellation(TimeSlot.StartUtc, now);
+        var isLate = freesSeat && policy.IsPastCancellationCutoff(TimeSlot.StartUtc, now);
         var next = isLate ? BookingStatus.LateCancelled : BookingStatus.Cancelled;
 
         if (!Booking.CanTransition(booking.Status, next))
@@ -199,17 +202,17 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
 
         if (freesSeat)
         {
-            PromoteFromWaitlist(now);
+            PromoteFromWaitlist(policy, waitlistedMembers, now);
         }
 
         UpdatedAtUtc = now;
         return Result.Success();
     }
 
-    /// <summary>Checks a member in. Only a confirmed booking, and only inside the policy's check-in window.</summary>
-    public Result CheckIn(BookingId bookingId, BookingPolicy policy, DateTimeOffset now)
+    /// <summary>Checks a member in. Only a confirmed booking, inside the policy's check-in window and before the class ends.</summary>
+    public Result CheckIn(BookingId bookingId, Gym gym, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(policy);
+        var policy = PolicyOf(gym);
 
         if (Status != ClassSessionStatus.Scheduled)
         {
@@ -227,7 +230,7 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
             return ClassSessionErrors.InvalidBookingTransition;
         }
 
-        if (!policy.IsCheckInOpen(TimeSlot.StartUtc, now))
+        if (!policy.IsCheckInOpen(TimeSlot.StartUtc, now) || now >= TimeSlot.EndUtc)
         {
             return ClassSessionErrors.CheckInWindowClosed;
         }
@@ -241,7 +244,8 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
 
     /// <summary>
     /// Closes the session after it ends: confirmed bookings that never checked in become no-shows,
-    /// and anyone still on the waitlist expires.
+    /// and anyone still on the waitlist expires. A no-show is not recorded against a member who was
+    /// promoted on short notice.
     /// </summary>
     public Result Complete(DateTimeOffset now)
     {
@@ -260,7 +264,11 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
             if (booking.Status == BookingStatus.Confirmed)
             {
                 booking.TransitionTo(BookingStatus.NoShow, now);
-                Raise(new NoShowRecorded(Id, booking.Id, booking.MemberId, now));
+
+                if (!booking.PromotedOnShortNotice)
+                {
+                    Raise(new NoShowRecorded(Id, booking.Id, booking.MemberId, now));
+                }
             }
             else if (booking.Status == BookingStatus.Waitlisted)
             {
@@ -275,7 +283,11 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
         return Result.Success();
     }
 
-    /// <summary>Cancels the whole session before it ends. Every seat and waitlist place is cancelled, never as late.</summary>
+    /// <summary>
+    /// Cancels the whole session before it starts. Every seat and waitlist place is cancelled, never
+    /// as late. Once the class has started, members may already be checked in, so it can no longer
+    /// be cancelled.
+    /// </summary>
     public Result Cancel(string reason, DateTimeOffset now)
     {
         if (Status != ClassSessionStatus.Scheduled)
@@ -283,9 +295,9 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
             return ClassSessionErrors.NotScheduled;
         }
 
-        if (now >= TimeSlot.EndUtc)
+        if (now >= TimeSlot.StartUtc)
         {
-            return ClassSessionErrors.AlreadyEnded;
+            return ClassSessionErrors.AlreadyStarted;
         }
 
         var trimmedReason = reason?.Trim();
@@ -310,17 +322,25 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
 
     private Booking AddBooking(MemberId memberId, BookingStatus status, DateTimeOffset now)
     {
-        var booking = Booking.Create(memberId, status, ++_lastBookingSequence, now);
+        // Worked out from the bookings themselves, so it stays correct after loading from the database.
+        var sequence = _bookings.Count == 0 ? 1 : _bookings.Max(booking => booking.Sequence) + 1;
+        var booking = Booking.Create(memberId, status, sequence, now);
         _bookings.Add(booking);
         UpdatedAtUtc = now;
 
         return booking;
     }
 
-    private void PromoteFromWaitlist(DateTimeOffset now)
+    private void PromoteFromWaitlist(BookingPolicy policy, IEnumerable<Member> waitlistedMembers, DateTimeOffset now)
     {
+        var eligible = waitlistedMembers
+            .Where(member => member.GymId == GymId && member.CanBookAt(TimeSlot.StartUtc))
+            .Select(member => member.Id)
+            .ToHashSet();
+
+        // Members who were suspended or whose membership lapsed keep their place but are skipped.
         var next = _bookings
-            .Where(booking => booking.Status == BookingStatus.Waitlisted)
+            .Where(booking => booking.Status == BookingStatus.Waitlisted && eligible.Contains(booking.MemberId))
             .MinBy(booking => booking.Sequence);
 
         if (next is null)
@@ -328,8 +348,22 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
             return;
         }
 
-        next.TransitionTo(BookingStatus.Confirmed, now);
-        Raise(new WaitlistedMemberPromoted(Id, next.Id, next.MemberId, now));
+        var onShortNotice = policy.IsPastCancellationCutoff(TimeSlot.StartUtc, now);
+        next.Promote(onShortNotice, now);
+        Raise(new WaitlistedMemberPromoted(Id, next.Id, next.MemberId, onShortNotice, now));
+    }
+
+    private BookingPolicy PolicyOf(Gym gym)
+    {
+        ArgumentNullException.ThrowIfNull(gym);
+
+        // Passing another gym is a bug in the caller, not an expected failure.
+        if (gym.Id != GymId)
+        {
+            throw new ArgumentException("The gym does not own this class session.", nameof(gym));
+        }
+
+        return gym.BookingPolicy;
     }
 
     private Booking? FindBooking(BookingId bookingId) =>

@@ -14,10 +14,10 @@ public sealed class CompleteTests
     public void Complete_AfterTheEnd_MarksNoShowsAndExpiresTheWaitlist()
     {
         var session = NewSession(capacity: 2);
-        var attended = session.Book(NewMember(), Policy, Now).Value;
-        var noShow = session.Book(NewMember(), Policy, Now).Value;
-        var waitlisted = session.Book(NewMember(), Policy, Now).Value;
-        session.CheckIn(attended, Policy, Start);
+        var attended = session.Book(NewMember(), TestGym, Now).Value;
+        var noShow = session.Book(NewMember(), TestGym, Now).Value;
+        var waitlisted = session.Book(NewMember(), TestGym, Now).Value;
+        session.CheckIn(attended, TestGym, Start);
 
         session.Complete(End).IsSuccess.ShouldBeTrue();
 
@@ -48,9 +48,24 @@ public sealed class CompleteTests
     public void CompletedSession_RejectsCheckIn()
     {
         var session = NewSession();
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
         session.Complete(End);
 
-        session.CheckIn(bookingId, Policy, End).Error.ShouldBe(ClassSessionErrors.NotScheduled);
+        session.CheckIn(bookingId, TestGym, End).Error.ShouldBe(ClassSessionErrors.NotScheduled);
+    }
+
+    [Fact]
+    public void Complete_DoesNotRecordANoShow_ForAMemberPromotedOnShortNotice()
+    {
+        var session = NewSession(capacity: 1);
+        var member = NewMember();
+        var confirmed = session.Book(NewMember(), TestGym, Now).Value;
+        var promoted = session.Book(member, TestGym, Now).Value;
+        session.CancelBooking(confirmed, TestGym, [member], Start.AddMinutes(-5));
+
+        session.Complete(End);
+
+        session.BookingOf(promoted).Status.ShouldBe(BookingStatus.NoShow);
+        session.DomainEvents.OfType<NoShowRecorded>().ShouldBeEmpty();
     }
 }

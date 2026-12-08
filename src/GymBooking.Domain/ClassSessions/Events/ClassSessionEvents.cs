@@ -20,14 +20,17 @@ public sealed record BookingCancelled(ClassSessionId ClassSessionId, BookingId B
 public sealed record LateCancellationRecorded(ClassSessionId ClassSessionId, BookingId BookingId, MemberId MemberId, DateTimeOffset OccurredAtUtc)
     : DomainEvent(OccurredAtUtc);
 
-/// <summary>A seat freed up and the first member on the waitlist got it. Used to notify that member.</summary>
-public sealed record WaitlistedMemberPromoted(ClassSessionId ClassSessionId, BookingId BookingId, MemberId MemberId, DateTimeOffset OccurredAtUtc)
+/// <summary>
+/// A seat freed up and the first eligible member on the waitlist got it. Used to notify that member.
+/// <paramref name="OnShortNotice"/> is true after the cancellation cutoff.
+/// </summary>
+public sealed record WaitlistedMemberPromoted(ClassSessionId ClassSessionId, BookingId BookingId, MemberId MemberId, bool OnShortNotice, DateTimeOffset OccurredAtUtc)
     : DomainEvent(OccurredAtUtc);
 
 public sealed record MemberCheckedIn(ClassSessionId ClassSessionId, BookingId BookingId, MemberId MemberId, DateTimeOffset OccurredAtUtc)
     : DomainEvent(OccurredAtUtc);
 
-/// <summary>Counted on the member, eventually consistent, by a handler.</summary>
+/// <summary>Counted on the member, eventually consistent, by a handler. Not raised for short-notice promotions.</summary>
 public sealed record NoShowRecorded(ClassSessionId ClassSessionId, BookingId BookingId, MemberId MemberId, DateTimeOffset OccurredAtUtc)
     : DomainEvent(OccurredAtUtc);
 

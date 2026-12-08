@@ -27,8 +27,21 @@ public sealed class EmailTests
     [InlineData("sam@")]
     [InlineData("sam@@example.com")]
     [InlineData("sam cruz@example.com")]
+    [InlineData("sam\t@example.com")]
+    [InlineData("sam\u0007@example.com")]
     public void Create_WithABadShape_IsInvalid(string value)
     {
         Email.Create(value).Error.ShouldBe(MemberErrors.EmailInvalid);
+    }
+
+    [Fact]
+    public void Emails_DifferingOnlyInCase_AreEqual_SoOnePersonCannotRegisterTwice()
+    {
+        var typed = Email.Create("John@Gym.com").Value;
+        var lower = Email.Create("john@gym.com").Value;
+
+        typed.ShouldBe(lower);
+        typed.GetHashCode().ShouldBe(lower.GetHashCode());
+        typed.Value.ShouldBe("John@Gym.com");
     }
 }

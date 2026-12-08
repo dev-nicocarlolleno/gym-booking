@@ -51,7 +51,8 @@ public sealed class Member : AggregateRoot<MemberId>
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(membership);
 
-        if (string.IsNullOrWhiteSpace(externalUserId) || externalUserId.Length > MaxExternalUserIdLength)
+        var userId = externalUserId?.Trim();
+        if (string.IsNullOrEmpty(userId) || userId.Length > MaxExternalUserIdLength)
         {
             return MemberErrors.ExternalUserIdRequired;
         }
@@ -62,7 +63,7 @@ public sealed class Member : AggregateRoot<MemberId>
             return MemberErrors.FullNameRequired;
         }
 
-        var member = new Member(MemberId.New(), gymId, externalUserId, name, email, membership);
+        var member = new Member(MemberId.New(), gymId, userId, name, email, membership);
         member.Raise(new MemberRegistered(member.Id, gymId, now));
 
         return member;
@@ -74,7 +75,7 @@ public sealed class Member : AggregateRoot<MemberId>
 
     public Result RenewMembership(DateTimeOffset validUntilUtc, DateTimeOffset now)
     {
-        var renewed = Membership.RenewUntil(validUntilUtc);
+        var renewed = Membership.RenewUntil(validUntilUtc, now);
         if (renewed.IsFailure)
         {
             return renewed.Error;

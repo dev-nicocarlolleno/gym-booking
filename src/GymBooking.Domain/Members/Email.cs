@@ -2,7 +2,10 @@ using GymBooking.Domain.Abstractions;
 
 namespace GymBooking.Domain.Members;
 
-/// <summary>An email address with a basic shape check. Ownership is proven by the identity provider, not here.</summary>
+/// <summary>
+/// An email address with a basic shape check. Ownership is proven by the identity provider, not here.
+/// Kept as typed for display, but compared without regard to case, so one person cannot register twice.
+/// </summary>
 public sealed record Email
 {
     public const int MaxLength = 254;
@@ -28,10 +31,15 @@ public sealed record Email
             && at > 0
             && at == trimmed.LastIndexOf('@')
             && at < trimmed.Length - 1
-            && !trimmed.Contains(' ', StringComparison.Ordinal);
+            && !trimmed.Any(character => char.IsWhiteSpace(character) || char.IsControl(character));
 
         return isValid ? new Email(trimmed) : MemberErrors.EmailInvalid;
     }
+
+    public bool Equals(Email? other) =>
+        other is not null && string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
+
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Value);
 
     public override string ToString() => Value;
 }

@@ -41,8 +41,9 @@ Three aggregates. They reference each other by id only.
 | `ClassSession` | Gym, title, instructor, `TimeSlot`, `Capacity`, status, `Booking` children | `Schedule`, `Book`, `CancelBooking`, `CheckIn`, `Complete`, `Cancel` |
 
 `BookingPolicy` sets the booking window, the late-cancellation cutoff, the check-in window and the
-waitlist size. The application passes it into `ClassSession` methods together with the current
-time, so the domain never looks anything up and never reads a clock.
+waitlist size. The application passes the `Gym` (for its policy) into `ClassSession` methods
+together with the current time, so the domain never looks anything up and never reads a clock.
+Passing a gym that does not own the session is a bug and throws.
 
 ### Booking state machine
 
@@ -65,10 +66,17 @@ Any other transition returns `ClassSession.InvalidBookingTransition`.
   suspended and membership active at the start; one active booking per member; a free seat
   confirms, otherwise the waitlist if it has room, otherwise `ClassSession.Full`.
 - **Cancel booking:** before the start. A confirmed seat cancelled after the cutoff is late and
-  raises `LateCancellationRecorded`. A freed seat promotes the first waitlisted booking.
-- **Check in:** confirmed bookings only, inside the check-in window. A checked-in member keeps the seat.
-- **Complete:** after the end. Confirmed becomes NoShow (raises `NoShowRecorded`), Waitlisted becomes Expired.
-- **Cancel session:** before the end, with a reason. Raises `ClassSessionCancelled` with the affected members.
+  raises `LateCancellationRecorded`. A freed seat goes to the first waitlisted member who can
+  still book (suspended or lapsed members are skipped). After the cutoff that promotion is short notice.
+- **Check in:** confirmed bookings only, inside the check-in window and before the class ends.
+  A checked-in member keeps the seat.
+- **Complete:** after the end. Confirmed becomes NoShow (raises `NoShowRecorded`, except for
+  short-notice promotions), Waitlisted becomes Expired.
+- **Cancel session:** before the start, with a reason. Raises `ClassSessionCancelled` with the
+  affected members.
+- **Membership renewal:** extends the end date. Renewing after a lapse starts the new period at the
+  renewal, so the gap is not covered.
+- **Email:** kept as typed, compared without regard to case.
 
 Every error has a stable code in `GymErrors`, `MemberErrors` or `ClassSessionErrors`.
 

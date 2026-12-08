@@ -112,4 +112,10 @@ public sealed class MemberTests
         member.LateCancellationCount.ShouldBe(1);
         member.NoShowCount.ShouldBe(2);
     }
+
+    [Fact]
+    public void Register_TrimsTheUserAccountId_SoItMatchesTheIdentityProvider()
+    {
+        Member.Register(TestGymId, "  kc-123 ", "Sam Cruz", SamsEmail, OneYear, Now).Value.ExternalUserId.ShouldBe("kc-123");
+    }
 }

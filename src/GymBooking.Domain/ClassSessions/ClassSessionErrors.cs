@@ -31,9 +31,6 @@ public static class ClassSessionErrors
     public static readonly Error AlreadyStarted = Error.Conflict(
         "ClassSession.AlreadyStarted", "The class has already started.");
 
-    public static readonly Error AlreadyEnded = Error.Conflict(
-        "ClassSession.AlreadyEnded", "The class has already ended.");
-
     public static readonly Error NotEnded = Error.Conflict(
         "ClassSession.NotEnded", "The class has not ended yet.");
 

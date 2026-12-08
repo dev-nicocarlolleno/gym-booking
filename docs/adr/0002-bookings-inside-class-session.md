@@ -18,8 +18,15 @@ An invariant can only be enforced in one transaction if it sits inside one aggre
 
 - The booking states form a state machine (`Booking.CanTransition`). Anything not listed is rejected.
 - Promotion from the waitlist happens inside `CancelBooking`, in the same call. No background job.
-- `Book` takes the `Member` as a parameter to read its id, gym and membership. The session keeps
-  only the `MemberId`; aggregates never hold references to each other.
+  The caller passes the waitlisted members, and the session skips anyone who has since been
+  suspended or whose membership has lapsed.
+- A seat given away after the cancellation cutoff is marked as short notice. If that member then
+  does not show up, no no-show is recorded against them.
+- `Book` takes the `Member` to read its id, gym and membership, and the `Gym` to read the booking
+  policy. Passing another gym throws, so only the session's own rules can apply. The session keeps
+  only ids; aggregates never hold references to each other.
+- Booking order (`Sequence`) is worked out from the stored bookings, so it stays correct after the
+  session is loaded from the database.
 - Every method sets `UpdatedAtUtc` on the session, so the session row is updated whenever a
   booking changes. With a `rowversion` column (step 3) the concurrency check then covers the
   whole aggregate.

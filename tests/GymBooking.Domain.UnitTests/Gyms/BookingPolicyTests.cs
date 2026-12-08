@@ -39,11 +39,11 @@ public sealed class BookingPolicyTests
     }
 
     [Fact]
-    public void IsLateCancellation_ExactlyAtTheCutoff_IsNotLate()
+    public void IsPastCancellationCutoff_ExactlyAtTheCutoff_IsFalse()
     {
         var start = Now.AddHours(2);
 
-        Policy.IsLateCancellation(start, Now).ShouldBeFalse();
-        Policy.IsLateCancellation(start, Now.AddTicks(1)).ShouldBeTrue();
+        Policy.IsPastCancellationCutoff(start, Now).ShouldBeFalse();
+        Policy.IsPastCancellationCutoff(start, Now.AddTicks(1)).ShouldBeTrue();
     }
 }

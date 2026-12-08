@@ -14,7 +14,7 @@ public sealed class BookTests
         var session = NewSession(capacity: 2);
         var member = NewMember();
 
-        var bookingId = session.Book(member, Policy, Now).Value;
+        var bookingId = session.Book(member, TestGym, Now).Value;
 
         var booking = session.BookingOf(bookingId);
         booking.Status.ShouldBe(BookingStatus.Confirmed);
@@ -27,9 +27,9 @@ public sealed class BookTests
     public void Book_WhenSessionIsFull_JoinsWaitlist()
     {
         var session = NewSession(capacity: 1);
-        session.Book(NewMember(), Policy, Now);
+        session.Book(NewMember(), TestGym, Now);
 
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
 
         session.BookingOf(bookingId).Status.ShouldBe(BookingStatus.Waitlisted);
         session.WaitlistCount.ShouldBe(1);
@@ -40,11 +40,11 @@ public sealed class BookTests
     public void Book_WhenSessionAndWaitlistAreFull_FailsWithFull()
     {
         var session = NewSession(capacity: 1);
-        session.Book(NewMember(), Policy, Now);
-        session.Book(NewMember(), Policy, Now);
-        session.Book(NewMember(), Policy, Now);
+        session.Book(NewMember(), TestGym, Now);
+        session.Book(NewMember(), TestGym, Now);
+        session.Book(NewMember(), TestGym, Now);
 
-        session.Book(NewMember(), Policy, Now).Error.ShouldBe(ClassSessionErrors.Full);
+        session.Book(NewMember(), TestGym, Now).Error.ShouldBe(ClassSessionErrors.Full);
         session.SeatsTaken.ShouldBe(1);
         session.WaitlistCount.ShouldBe(Policy.MaxWaitlistSize);
     }
@@ -52,11 +52,11 @@ public sealed class BookTests
     [Fact]
     public void Book_WhenWaitlistIsTurnedOff_FailsWithFullOnceSeatsAreGone()
     {
-        var noWaitlist = BookingPolicy.Create(TimeSpan.FromDays(7), TimeSpan.FromHours(2), TimeSpan.Zero, TimeSpan.Zero, 0).Value;
-        var session = NewSession(capacity: 1);
-        session.Book(NewMember(), noWaitlist, Now);
+        var gym = NewGym(BookingPolicy.Create(TimeSpan.FromDays(7), TimeSpan.FromHours(2), TimeSpan.Zero, TimeSpan.Zero, 0).Value);
+        var session = NewSession(capacity: 1, gymId: gym.Id);
+        session.Book(NewMember(gymId: gym.Id), gym, Now);
 
-        session.Book(NewMember(), noWaitlist, Now).Error.ShouldBe(ClassSessionErrors.Full);
+        session.Book(NewMember(gymId: gym.Id), gym, Now).Error.ShouldBe(ClassSessionErrors.Full);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class BookTests
 
         for (var i = 0; i < 10; i++)
         {
-            session.Book(NewMember(), Policy, Now);
+            session.Book(NewMember(), TestGym, Now);
         }
 
         session.Bookings.Count(booking => booking.Status == BookingStatus.Confirmed).ShouldBe(3);
@@ -77,20 +77,20 @@ public sealed class BookTests
     {
         var session = NewSession();
         var member = NewMember();
-        session.Book(member, Policy, Now);
+        session.Book(member, TestGym, Now);
 
-        session.Book(member, Policy, Now).Error.ShouldBe(ClassSessionErrors.AlreadyBooked);
+        session.Book(member, TestGym, Now).Error.ShouldBe(ClassSessionErrors.AlreadyBooked);
     }
 
     [Fact]
     public void Book_WhenMemberIsAlreadyWaitlisted_Fails()
     {
         var session = NewSession(capacity: 1);
-        session.Book(NewMember(), Policy, Now);
+        session.Book(NewMember(), TestGym, Now);
         var member = NewMember();
-        session.Book(member, Policy, Now);
+        session.Book(member, TestGym, Now);
 
-        session.Book(member, Policy, Now).Error.ShouldBe(ClassSessionErrors.AlreadyBooked);
+        session.Book(member, TestGym, Now).Error.ShouldBe(ClassSessionErrors.AlreadyBooked);
     }
 
     [Fact]
@@ -98,10 +98,10 @@ public sealed class BookTests
     {
         var session = NewSession();
         var member = NewMember();
-        var first = session.Book(member, Policy, Now).Value;
-        session.CancelBooking(first, Policy, Now);
+        var first = session.Book(member, TestGym, Now).Value;
+        session.CancelBooking(first, TestGym, NoMembers, Now);
 
-        session.Book(member, Policy, Now).IsSuccess.ShouldBeTrue();
+        session.Book(member, TestGym, Now).IsSuccess.ShouldBeTrue();
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class BookTests
     {
         var session = NewSession();
 
-        session.Book(NewMember(gymId: GymId.New()), Policy, Now).Error.ShouldBe(ClassSessionErrors.MemberFromAnotherGym);
+        session.Book(NewMember(gymId: GymId.New()), TestGym, Now).Error.ShouldBe(ClassSessionErrors.MemberFromAnotherGym);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class BookTests
         var session = NewSession(start: Now.AddDays(5));
         var expiresTomorrow = Membership.Create(Now.AddDays(-30), Now.AddDays(1)).Value;
 
-        session.Book(NewMember(membership: expiresTomorrow), Policy, Now).Error.ShouldBe(MemberErrors.CannotBook);
+        session.Book(NewMember(membership: expiresTomorrow), TestGym, Now).Error.ShouldBe(MemberErrors.CannotBook);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class BookTests
         var member = NewMember();
         member.Suspend(Now);
 
-        session.Book(member, Policy, Now).Error.ShouldBe(MemberErrors.CannotBook);
+        session.Book(member, TestGym, Now).Error.ShouldBe(MemberErrors.CannotBook);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class BookTests
     {
         var session = NewSession(start: Now.AddDays(8));
 
-        session.Book(NewMember(), Policy, Now).Error.ShouldBe(ClassSessionErrors.BookingNotOpenYet);
+        session.Book(NewMember(), TestGym, Now).Error.ShouldBe(ClassSessionErrors.BookingNotOpenYet);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class BookTests
     {
         var session = NewSession(start: Now.AddDays(7));
 
-        session.Book(NewMember(), Policy, Now).IsSuccess.ShouldBeTrue();
+        session.Book(NewMember(), TestGym, Now).IsSuccess.ShouldBeTrue();
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class BookTests
     {
         var session = NewSession(start: Now.AddHours(1));
 
-        session.Book(NewMember(), Policy, Now.AddHours(1)).Error.ShouldBe(ClassSessionErrors.AlreadyStarted);
+        session.Book(NewMember(), TestGym, Now.AddHours(1)).Error.ShouldBe(ClassSessionErrors.AlreadyStarted);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class BookTests
         var session = NewSession();
         session.Cancel("Instructor is ill", Now);
 
-        session.Book(NewMember(), Policy, Now).Error.ShouldBe(ClassSessionErrors.NotScheduled);
+        session.Book(NewMember(), TestGym, Now).Error.ShouldBe(ClassSessionErrors.NotScheduled);
     }
 
     [Fact]
@@ -170,8 +170,28 @@ public sealed class BookTests
         var session = NewSession();
         var later = Now.AddMinutes(5);
 
-        session.Book(NewMember(), Policy, later);
+        session.Book(NewMember(), TestGym, later);
 
         session.UpdatedAtUtc.ShouldBe(later);
+    }
+
+    [Fact]
+    public void Book_WithAnotherGymsRules_IsABugAndThrows()
+    {
+        var session = NewSession();
+        var otherGym = NewGym(BookingPolicy.Default);
+
+        Should.Throw<ArgumentException>(() => session.Book(NewMember(), otherGym, Now));
+    }
+
+    [Fact]
+    public void Book_NumbersBookingsInOrder_SoTheWaitlistIsServedFirstComeFirstServed()
+    {
+        var session = NewSession(capacity: 1);
+
+        var first = session.Book(NewMember(), TestGym, Now).Value;
+        var second = session.Book(NewMember(), TestGym, Now).Value;
+
+        session.BookingOf(second).Sequence.ShouldBeGreaterThan(session.BookingOf(first).Sequence);
     }
 }

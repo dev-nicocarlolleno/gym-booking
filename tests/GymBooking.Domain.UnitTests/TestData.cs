@@ -10,8 +10,6 @@ internal static class TestData
     /// <summary>The fixed "now" every test runs at.</summary>
     public static readonly DateTimeOffset Now = new(2026, 12, 8, 9, 0, 0, TimeSpan.Zero);
 
-    public static readonly GymId TestGymId = GymId.New();
-
     /// <summary>Booking opens 7 days ahead, late after 2 hours before start, check-in 30 minutes before to 15 after, waitlist of 2.</summary>
     public static readonly BookingPolicy Policy = BookingPolicy.Create(
         bookingWindow: TimeSpan.FromDays(7),
@@ -19,6 +17,17 @@ internal static class TestData
         checkInOpensBefore: TimeSpan.FromMinutes(30),
         checkInClosesAfter: TimeSpan.FromMinutes(15),
         maxWaitlistSize: 2).Value;
+
+    /// <summary>The gym every default session and member belongs to, using <see cref="Policy"/>.</summary>
+    public static readonly Gym TestGym = NewGym(Policy);
+
+    public static readonly GymId TestGymId = TestGym.Id;
+
+    /// <summary>For cancellations where waitlist promotion is not under test.</summary>
+    public static readonly IReadOnlyList<Member> NoMembers = [];
+
+    public static Gym NewGym(BookingPolicy policy) =>
+        Gym.Create("Downtown Fitness", "downtown-fitness", "Asia/Manila", policy).Value;
 
     /// <summary>A session starting one day from <see cref="Now"/>, one hour long.</summary>
     public static ClassSession NewSession(int capacity = 2, DateTimeOffset? start = null, GymId? gymId = null)

@@ -16,9 +16,9 @@ public sealed class CheckInTests
     public void CheckIn_InsideTheWindow_ChecksTheMemberIn(int minutesFromStart)
     {
         var session = NewSession();
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
 
-        session.CheckIn(bookingId, Policy, Start.AddMinutes(minutesFromStart)).IsSuccess.ShouldBeTrue();
+        session.CheckIn(bookingId, TestGym, Start.AddMinutes(minutesFromStart)).IsSuccess.ShouldBeTrue();
 
         session.BookingOf(bookingId).Status.ShouldBe(BookingStatus.CheckedIn);
         session.DomainEvents.OfType<MemberCheckedIn>().ShouldHaveSingleItem();
@@ -30,38 +30,38 @@ public sealed class CheckInTests
     public void CheckIn_OutsideTheWindow_Fails(int minutesFromStart)
     {
         var session = NewSession();
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
 
-        session.CheckIn(bookingId, Policy, Start.AddMinutes(minutesFromStart)).Error.ShouldBe(ClassSessionErrors.CheckInWindowClosed);
+        session.CheckIn(bookingId, TestGym, Start.AddMinutes(minutesFromStart)).Error.ShouldBe(ClassSessionErrors.CheckInWindowClosed);
     }
 
     [Fact]
     public void CheckIn_WaitlistedMember_IsAnInvalidTransition()
     {
         var session = NewSession(capacity: 1);
-        session.Book(NewMember(), Policy, Now);
-        var waitlisted = session.Book(NewMember(), Policy, Now).Value;
+        session.Book(NewMember(), TestGym, Now);
+        var waitlisted = session.Book(NewMember(), TestGym, Now).Value;
 
-        session.CheckIn(waitlisted, Policy, Start).Error.ShouldBe(ClassSessionErrors.InvalidBookingTransition);
+        session.CheckIn(waitlisted, TestGym, Start).Error.ShouldBe(ClassSessionErrors.InvalidBookingTransition);
     }
 
     [Fact]
     public void CheckIn_Twice_IsAnInvalidTransition()
     {
         var session = NewSession();
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
-        session.CheckIn(bookingId, Policy, Start);
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
+        session.CheckIn(bookingId, TestGym, Start);
 
-        session.CheckIn(bookingId, Policy, Start).Error.ShouldBe(ClassSessionErrors.InvalidBookingTransition);
+        session.CheckIn(bookingId, TestGym, Start).Error.ShouldBe(ClassSessionErrors.InvalidBookingTransition);
     }
 
     [Fact]
     public void CheckedInMember_StillHoldsTheirSeat()
     {
         var session = NewSession(capacity: 1);
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
 
-        session.CheckIn(bookingId, Policy, Start);
+        session.CheckIn(bookingId, TestGym, Start);
 
         session.AvailableSeats.ShouldBe(0);
     }
@@ -69,6 +69,18 @@ public sealed class CheckInTests
     [Fact]
     public void CheckIn_UnknownBooking_IsNotFound()
     {
-        NewSession().CheckIn(BookingId.New(), Policy, Start).Error.ShouldBe(ClassSessionErrors.BookingNotFound);
+        NewSession().CheckIn(BookingId.New(), TestGym, Start).Error.ShouldBe(ClassSessionErrors.BookingNotFound);
+    }
+
+    [Fact]
+    public void CheckIn_AfterAShortClassEnded_FailsEvenInsideThePolicyWindow()
+    {
+        var start = Now.AddDays(1);
+        var session = ClassSession.Schedule(
+            TestGymId, "Express Abs", "Jo Tan",
+            TimeSlot.Create(start, start.AddMinutes(10)).Value, Capacity.Create(5).Value, Now).Value;
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
+
+        session.CheckIn(bookingId, TestGym, start.AddMinutes(12)).Error.ShouldBe(ClassSessionErrors.CheckInWindowClosed);
     }
 }

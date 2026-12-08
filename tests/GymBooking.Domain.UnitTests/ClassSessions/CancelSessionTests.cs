@@ -12,8 +12,8 @@ public sealed class CancelSessionTests
         var session = NewSession(capacity: 1);
         var confirmedMember = NewMember();
         var waitlistedMember = NewMember();
-        var confirmed = session.Book(confirmedMember, Policy, Now).Value;
-        var waitlisted = session.Book(waitlistedMember, Policy, Now).Value;
+        var confirmed = session.Book(confirmedMember, TestGym, Now).Value;
+        var waitlisted = session.Book(waitlistedMember, TestGym, Now).Value;
 
         session.Cancel("  Instructor is ill  ", Now.AddHours(23)).IsSuccess.ShouldBeTrue();
 
@@ -30,8 +30,8 @@ public sealed class CancelSessionTests
     public void Cancel_DoesNotTouchBookingsThatWereAlreadyCancelled()
     {
         var session = NewSession();
-        var bookingId = session.Book(NewMember(), Policy, Now).Value;
-        session.CancelBooking(bookingId, Policy, Now);
+        var bookingId = session.Book(NewMember(), TestGym, Now).Value;
+        session.CancelBooking(bookingId, TestGym, NoMembers, Now);
 
         session.Cancel("Room flooded", Now);
 
@@ -45,9 +45,9 @@ public sealed class CancelSessionTests
     }
 
     [Fact]
-    public void Cancel_AfterTheEnd_Fails()
+    public void Cancel_OnceTheClassHasStarted_Fails()
     {
-        NewSession().Cancel("Too late", Now.AddDays(1).AddHours(1)).Error.ShouldBe(ClassSessionErrors.AlreadyEnded);
+        NewSession().Cancel("Too late", Now.AddDays(1)).Error.ShouldBe(ClassSessionErrors.AlreadyStarted);
     }
 
     [Fact]

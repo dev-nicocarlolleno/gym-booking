@@ -27,14 +27,18 @@ public sealed record Membership
 
     public bool IsActiveAt(DateTimeOffset instant) => instant >= ValidFromUtc && instant < ValidUntilUtc;
 
-    /// <summary>Returns a new membership that ends later. The start stays the same.</summary>
-    public Result<Membership> RenewUntil(DateTimeOffset validUntilUtc)
+    /// <summary>
+    /// Returns a new membership that ends later. A renewal while still active keeps the start.
+    /// A renewal after the membership lapsed starts at <paramref name="now"/>, so the gap is not covered.
+    /// </summary>
+    public Result<Membership> RenewUntil(DateTimeOffset validUntilUtc, DateTimeOffset now)
     {
-        if (validUntilUtc <= ValidUntilUtc)
+        if (validUntilUtc <= ValidUntilUtc || validUntilUtc <= now)
         {
             return MemberErrors.RenewalMustExtendMembership;
         }
 
-        return new Membership(ValidFromUtc, validUntilUtc.ToUniversalTime());
+        var start = now >= ValidUntilUtc ? now.ToUniversalTime() : ValidFromUtc;
+        return new Membership(start, validUntilUtc.ToUniversalTime());
     }
 }
