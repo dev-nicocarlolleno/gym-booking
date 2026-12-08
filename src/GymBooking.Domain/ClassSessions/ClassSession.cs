@@ -37,6 +37,15 @@ public sealed class ClassSession : AggregateRoot<ClassSessionId>
         UpdatedAtUtc = now;
     }
 
+    /// <summary>For EF Core only. The ORM sets every property and loads the bookings after construction.</summary>
+    private ClassSession()
+    {
+        Title = null!;
+        InstructorName = null!;
+        TimeSlot = null!;
+        Capacity = null!;
+    }
+
     public GymId GymId { get; }
 
     public string Title { get; private set; }

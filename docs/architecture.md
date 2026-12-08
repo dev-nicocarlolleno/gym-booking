@@ -11,7 +11,7 @@ and keep the code organized so each rule has one obvious home.
 src/
   GymBooking.Domain/          Abstractions/, Gyms/, Members/, ClassSessions/
   GymBooking.Application/     Abstractions/, Behaviors/ (decorators), ClassSessions/Commands/<UseCase>/
-  GymBooking.Infrastructure/  Jobs/, Persistence/InMemory/ (temporary); EF Core, Queries/, Outbox/, Identity/ later
+  GymBooking.Infrastructure/  Jobs/, Persistence/ (DbContext, Configurations/, Repositories/, Migrations/); Queries/, Outbox/, Identity/ later
   GymBooking.Api/             Controllers/, Endpoints/, Errors/, Program.cs
 tests/
   GymBooking.Domain.UnitTests/
@@ -113,10 +113,24 @@ Logging  ->  Validation  ->  Transaction  ->  Handler
 Tests resolve handlers from the real registrations to prove the order, that failures are never
 saved, and that every command has a validator.
 
-Until EF Core arrives (step 3), Infrastructure provides a temporary in-memory store so the app
-can start. Requests take turns through a lock, so two commands never change data at once. It
-cannot roll back, which is safe only because every domain method checks all its rules before it
-changes anything. It will be replaced, not extended.
+## Persistence
+
+EF Core on SQL Server (ADR 9). One configuration class per aggregate; bookings are an owned
+collection stored in their own table and always loaded with their session.
+
+Concurrency (ADR 6): every aggregate root has a `rowversion`, and every `ClassSession` change
+updates the session row, so two requests changing the same session cannot both save. The loser's
+changes are discarded and its command runs again on fresh data, up to three times. A filtered
+unique index keeps one active booking per member per session even if a bug slipped past the domain.
+
+| Table | Holds |
+| --- | --- |
+| `Gyms` | Gym and its booking policy (durations as ticks) |
+| `Members` | Member, membership dates, status, counters; unique per gym by user id and by email |
+| `ClassSessions` | Session, time slot, capacity, status |
+| `Bookings` | One row per booking, keyed to its session |
+
+`/health` is liveness; `/health/ready` also checks the database.
 
 ## Building blocks
 
@@ -155,6 +169,7 @@ Value objects are C# records, so there is no `ValueObject` base class.
 - Concrete controllers inherit `ApiController`.
 - Domain types have no public setters; state changes only through methods.
 - The shipped configuration keeps every background job off.
+- Parallel bookings against a real SQL Server never confirm more members than the capacity.
 
 ## Decisions
 

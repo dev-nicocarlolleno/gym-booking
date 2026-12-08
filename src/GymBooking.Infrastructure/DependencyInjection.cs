@@ -1,6 +1,8 @@
 using GymBooking.Application.Abstractions.Persistence;
 using GymBooking.Infrastructure.Jobs;
-using GymBooking.Infrastructure.Persistence.InMemory;
+using GymBooking.Infrastructure.Persistence;
+using GymBooking.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,9 +10,15 @@ namespace GymBooking.Infrastructure;
 
 public static class DependencyInjection
 {
+    public const string ConnectionStringName = "GymBooking";
+
+    /// <summary>Matches docker-compose.yml. A throwaway password for a local container, never used anywhere else.</summary>
+    internal const string LocalDevelopmentConnectionString =
+        "Server=localhost,1433;Database=GymBooking;User Id=sa;Password=GymBooking_Dev_Pa55word;TrustServerCertificate=True";
+
     /// <summary>
-    /// Registers the Infrastructure layer: the clock, background job settings and (for now) an
-    /// in-memory store; EF Core persistence, read-side query handlers, identity and the outbox later.
+    /// Registers the Infrastructure layer: the clock, background job settings and EF Core
+    /// persistence on SQL Server; read-side query handlers, identity and the outbox later.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -20,13 +28,19 @@ public static class DependencyInjection
         // One clock for the whole app. Tests swap it for FakeTimeProvider.
         services.AddSingleton(TimeProvider.System);
 
-        // Temporary: replaced by EF Core and SQL Server in v0.2 step 3.
-        services.AddSingleton<InMemoryStore>();
-        services.AddScoped<InMemoryRequestLock>();
-        services.AddScoped<IGymRepository, InMemoryGymRepository>();
-        services.AddScoped<IMemberRepository, InMemoryMemberRepository>();
-        services.AddScoped<IClassSessionRepository, InMemoryClassSessionRepository>();
-        services.AddScoped<IUnitOfWork, InMemoryUnitOfWork>();
+        var connectionString = configuration.GetConnectionString(ConnectionStringName)
+            ?? throw new InvalidOperationException($"The '{ConnectionStringName}' connection string is missing.");
+
+        // Retries transient SQL errors (deadlock victims, dropped connections, Azure SQL failovers).
+        // Safe because no code opens its own transaction: each SaveChanges is one transaction.
+        services.AddDbContext<GymBookingDbContext>(options =>
+            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddScoped<IGymRepository, GymRepository>();
+        services.AddScoped<IMemberRepository, MemberRepository>();
+        services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
+
+        services.AddHealthChecks().AddDbContextCheck<GymBookingDbContext>("database", tags: [HealthTags.Ready]);
 
         services.AddOptions<BackgroundJobsOptions>()
             .Bind(configuration.GetSection(BackgroundJobsOptions.SectionName))
@@ -37,4 +51,10 @@ public static class DependencyInjection
 
         return services;
     }
+}
+
+public static class HealthTags
+{
+    /// <summary>Checks that must pass before the app takes traffic, such as the database.</summary>
+    public const string Ready = "ready";
 }

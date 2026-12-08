@@ -7,9 +7,10 @@ Staff schedule sessions and check members in.
 The project exists to show backend design done properly: Clean Architecture, tactical DDD,
 CQRS without a mediator library, and tests that keep the architecture honest.
 
-> **Status: v0.2 in progress.** The domain model and the use cases are done: scheduling, booking,
-> cancelling and check-in, each running through a logging, validation and transaction pipeline.
-> The database and the API come next. See the [release plan](#release-plan).
+> **Status: v0.2 in progress.** The domain model, the use cases and persistence are done:
+> scheduling, booking, cancelling and check-in run through a logging, validation and transaction
+> pipeline and are stored in SQL Server, protected against parallel bookings of the last seat.
+> The HTTP API comes next. See the [release plan](#release-plan).
 
 ## Architecture
 
@@ -44,15 +45,17 @@ Scalar, React with TypeScript, xUnit v3, Shouldly, NetArchTest, GitHub Actions.
 
 ## Run it
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK and Docker.
 
 ```bash
+docker compose up -d          # SQL Server on localhost:1433 (local-only throwaway password)
 dotnet build
-dotnet test
+dotnet test                   # integration tests start their own SQL Server container
 dotnet run --project src/GymBooking.Api
 ```
 
-Then open `http://localhost:5106/scalar` for the API reference, or `http://localhost:5106/health`.
+In Development the API applies migrations and seeds a sample gym, members and classes on startup.
+Then open `http://localhost:5106/scalar` for the API reference, or `http://localhost:5106/health/ready`.
 
 In Visual Studio, open `GymBooking.slnx` and run the `GymBooking.Api` project.
 

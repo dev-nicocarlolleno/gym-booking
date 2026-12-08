@@ -19,6 +19,11 @@ public sealed class Booking : Entity<BookingId>
         StatusChangedAtUtc = now;
     }
 
+    /// <summary>For EF Core only. The ORM sets every property after construction.</summary>
+    private Booking()
+    {
+    }
+
     public MemberId MemberId { get; }
 
     public BookingStatus Status { get; private set; }

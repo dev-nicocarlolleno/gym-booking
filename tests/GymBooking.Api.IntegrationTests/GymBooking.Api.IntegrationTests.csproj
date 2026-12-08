@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Runs the API against a real SQL Server in Docker (Testcontainers). Docker must be running. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\GymBooking.Api\GymBooking.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.MsSql" />
   </ItemGroup>
 
 </Project>

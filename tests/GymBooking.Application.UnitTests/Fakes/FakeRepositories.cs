@@ -45,9 +45,23 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
 {
     public int SaveCount { get; private set; }
 
+    public int DiscardCount { get; private set; }
+
+    /// <summary>How many of the next saves should fail with a concurrency conflict.</summary>
+    public int ConflictsToThrow { get; set; }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         SaveCount++;
+
+        if (ConflictsToThrow > 0)
+        {
+            ConflictsToThrow--;
+            throw new ConcurrencyConflictException();
+        }
+
         return Task.CompletedTask;
     }
+
+    public void DiscardChanges() => DiscardCount++;
 }

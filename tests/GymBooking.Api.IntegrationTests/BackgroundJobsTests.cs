@@ -1,13 +1,11 @@
 using GymBooking.Infrastructure.Jobs;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace GymBooking.Api.IntegrationTests;
 
 /// <summary>Every background job must stay off unless someone turns it on on purpose.</summary>
-public sealed class BackgroundJobsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class BackgroundJobsTests(GymBookingApiFactory factory)
 {
     [Fact]
     public void Defaults_DisableEveryJob()

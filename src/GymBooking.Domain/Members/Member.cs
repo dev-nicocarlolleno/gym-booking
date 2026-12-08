@@ -21,6 +21,15 @@ public sealed class Member : AggregateRoot<MemberId>
         Status = MemberStatus.Active;
     }
 
+    /// <summary>For EF Core only. The ORM sets every property after construction.</summary>
+    private Member()
+    {
+        ExternalUserId = null!;
+        FullName = null!;
+        Email = null!;
+        Membership = null!;
+    }
+
     public GymId GymId { get; }
 
     /// <summary>The user's id at the identity provider (the Keycloak subject).</summary>

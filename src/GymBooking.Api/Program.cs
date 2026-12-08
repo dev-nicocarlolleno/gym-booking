@@ -2,6 +2,7 @@ using GymBooking.Api;
 using GymBooking.Api.Endpoints;
 using GymBooking.Application;
 using GymBooking.Infrastructure;
+using GymBooking.Infrastructure.Persistence.Seeding;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,11 @@ builder.Services
     .AddPresentation();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await app.Services.InitializeDevelopmentDatabaseAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

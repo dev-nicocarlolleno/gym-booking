@@ -17,6 +17,15 @@ public sealed partial class Gym : AggregateRoot<GymId>
         BookingPolicy = bookingPolicy;
     }
 
+    /// <summary>For EF Core only. The ORM sets every property after construction.</summary>
+    private Gym()
+    {
+        Name = null!;
+        Slug = null!;
+        TimeZoneId = null!;
+        BookingPolicy = null!;
+    }
+
     public string Name { get; private set; }
 
     /// <summary>URL-friendly name used by the public timetable, for example <c>downtown-fitness</c>.</summary>
