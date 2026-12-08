@@ -29,11 +29,18 @@ network round trips. Contention is short and rare, so optimistic concurrency fit
    on `(ClassSessionId, MemberId) WHERE Status IN ('Confirmed', 'Waitlisted')`. A violation is
    treated like a concurrency conflict, so the retry turns it into `ClassSession.AlreadyBooked`.
 
-5. **No reader/writer deadlocks.** The first migration turns on `READ_COMMITTED_SNAPSHOT`, so
+5. **The check never depends on the clock.** EF Core skips the session UPDATE when the new
+   `UpdatedAtUtc` equals the stored one (a frozen clock, two saves in one tick). `EfUnitOfWork`
+   therefore marks the session row modified whenever one of its bookings changes.
+6. **No reader/writer deadlocks.** The first migration turns on `READ_COMMITTED_SNAPSHOT`, so
    loading a session never waits on, or deadlocks with, another request's write. Azure SQL
-   Database has it on by default. EF Core's retry strategy (`EnableRetryOnFailure`) covers any
-   remaining transient error, deadlock victims included. Found by the parallel test: without
-   snapshot reads, one run in about six crashed a request as a deadlock victim.
+   Database has it on by default. A writer chosen as a deadlock victim was rolled back, so it is
+   treated as a conflict and retried. Found by the parallel test: without snapshot reads, one
+   run in about six crashed a request as a deadlock victim.
+7. **One retry mechanism.** EF Core's `EnableRetryOnFailure` is deliberately not used: replaying
+   a SaveChanges whose commit succeeded but whose acknowledgement was lost would tell a member
+   their saved booking failed. That rare case surfaces as a 500 instead of a wrong answer.
+   Only the booking index is mapped to a conflict; other unique violations are real errors.
 
 ## Consequences
 

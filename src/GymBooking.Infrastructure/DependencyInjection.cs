@@ -31,10 +31,10 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"The '{ConnectionStringName}' connection string is missing.");
 
-        // Retries transient SQL errors (deadlock victims, dropped connections, Azure SQL failovers).
-        // Safe because no code opens its own transaction: each SaveChanges is one transaction.
-        services.AddDbContext<GymBookingDbContext>(options =>
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+        // No EF Core retry strategy on purpose: replaying a SaveChanges whose commit succeeded but
+        // whose acknowledgement was lost would report a saved booking as failed. The transaction
+        // decorator is the one retry, rerunning the whole command on fresh data (ADR 6).
+        services.AddDbContext<GymBookingDbContext>(options => options.UseSqlServer(connectionString));
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IGymRepository, GymRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();

@@ -14,9 +14,13 @@ namespace GymBooking.Infrastructure.Persistence.Migrations
             // Readers see the last committed row version instead of waiting on writers' locks, which
             // removes reader/writer deadlocks under parallel bookings (ADR 6). Azure SQL Database
             // has this on by default; this makes a local SQL Server behave the same.
+            // Only switched when off, so it never rolls back other sessions where it is already on.
             // ALTER DATABASE cannot run inside the migration's transaction.
             migrationBuilder.Sql(
-                "ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;",
+                """
+                IF (SELECT is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID()) = 0
+                    EXEC('ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE');
+                """,
                 suppressTransaction: true);
 
             migrationBuilder.CreateTable(
@@ -144,6 +148,9 @@ namespace GymBooking.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // READ_COMMITTED_SNAPSHOT is left on: it is a database setting, not part of the schema,
+            // and turning it off would roll back other sessions and bring the deadlocks back.
+
             migrationBuilder.DropTable(
                 name: "Bookings");
 

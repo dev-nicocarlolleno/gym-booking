@@ -1,4 +1,5 @@
 using GymBooking.Application.Abstractions.Messaging;
+using GymBooking.Application.Abstractions.Persistence;
 using GymBooking.Application.ClassSessions.Commands.BookClassSession;
 using GymBooking.Application.ClassSessions.Commands.CancelBooking;
 using GymBooking.Application.ClassSessions.Commands.ScheduleClassSession;
@@ -74,5 +75,19 @@ public sealed class PersistenceTests(GymBookingApiFactory factory)
         var afterCancel = await factory.LoadSessionAsync(session.Id);
         afterCancel.Bookings.Single(booking => booking.Id == first.Value).Status.ShouldBe(BookingStatus.Cancelled);
         afterCancel.Bookings.Single(booking => booking.Id == second.Value).Status.ShouldBe(BookingStatus.Confirmed);
+    }
+
+    [Fact]
+    public async Task DuplicateSlug_IsARealError_NotAConcurrencyConflict()
+    {
+        var existing = await factory.AddGymAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var duplicate = Gym.Create("Copy", existing.Slug, "Asia/Manila", BookingPolicy.Default).Value;
+        scope.ServiceProvider.GetRequiredService<GymBookingDbContext>().Gyms.Add(duplicate);
+
+        var exception = await Should.ThrowAsync<DbUpdateException>(
+            () => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestContext.Current.CancellationToken));
+
+        exception.ShouldNotBeOfType<DbUpdateConcurrencyException>();
     }
 }

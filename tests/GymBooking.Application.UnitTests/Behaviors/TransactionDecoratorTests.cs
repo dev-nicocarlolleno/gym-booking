@@ -71,4 +71,18 @@ public sealed class TransactionDecoratorTests
         result.Error.ShouldBe(PersistenceErrors.ConcurrencyConflict);
         handler.Calls.ShouldBe(Transaction.MaxAttempts);
     }
+
+    [Fact]
+    public async Task ConflictAfterCancellation_StopsInsteadOfRunningAgain()
+    {
+        using var cancellation = new CancellationTokenSource();
+        _unitOfWork.ConflictsToThrow = 1;
+        var handler = new CountingHandler(Result.Success());
+        var decorator = new TransactionCommandHandlerDecorator<SampleCommand>(handler, _unitOfWork);
+        await cancellation.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => decorator.HandleAsync(new SampleCommand(), cancellation.Token));
+
+        handler.Calls.ShouldBe(1);
+    }
 }

@@ -42,6 +42,8 @@ internal static class Transaction
                 {
                     return toFailure(PersistenceErrors.ConcurrencyConflict);
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
             }
         }
     }
