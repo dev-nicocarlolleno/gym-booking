@@ -87,18 +87,28 @@ public sealed class GymBookingApiFactory : WebApplicationFactory<Program>, IAsyn
         return await db.ClassSessions.AsNoTracking().SingleAsync(session => session.Id == id);
     }
 
-    /// <summary>A client that sends the Development sign-in headers.</summary>
-    internal HttpClient CreateClientAs(MemberId? member = null, bool staff = false)
+    /// <summary>Suspends a member, as the front desk would, through a fresh context.</summary>
+    internal async Task SuspendMemberAsync(MemberId id)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymBookingDbContext>();
+        var member = await db.Members.SingleAsync(candidate => candidate.Id == id);
+        member.Suspend(Now).IsSuccess.ShouldBeTrue();
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>A client that sends the Development sign-in headers: a member, staff of a gym, or both.</summary>
+    internal HttpClient CreateClientAs(MemberId? member = null, GymId? staffOf = null)
     {
         var client = CreateClient();
-        if (member is { } id)
+        if (member is { } memberId)
         {
-            client.DefaultRequestHeaders.Add("X-Member-Id", id.Value.ToString());
+            client.DefaultRequestHeaders.Add("X-Member-Id", memberId.Value.ToString());
         }
 
-        if (staff)
+        if (staffOf is { } gymId)
         {
-            client.DefaultRequestHeaders.Add("X-Staff", "true");
+            client.DefaultRequestHeaders.Add("X-Staff-Gym-Id", gymId.Value.ToString());
         }
 
         return client;

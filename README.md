@@ -65,7 +65,8 @@ curl http://localhost:5106/api/public/gyms/downtown-fitness/timetable
 curl -X POST http://localhost:5106/api/class-sessions/{sessionId}/bookings -H "X-Member-Id: {memberId}"
 ```
 
-Staff endpoints take `X-Staff: true`. In Scalar, fill in both headers under Authentication.
+Staff endpoints take `X-Staff-Gym-Id: {gymId}` and act only on that gym's classes. In Scalar, each
+operation shows the header it needs under Authentication.
 The full endpoint list is in [`docs/architecture.md`](docs/architecture.md#http-api).
 
 In Visual Studio, open `GymBooking.slnx` and run the `GymBooking.Api` project.

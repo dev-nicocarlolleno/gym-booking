@@ -21,6 +21,12 @@ public sealed record GetTimetableQuery(string GymSlug, DateTimeOffset FromUtc, D
             return new ValidationError([Error.Validation("days", $"'days' must be between 1 and {MaxDays}.")]);
         }
 
+        // The end of the range must still be a valid instant; otherwise AddDays would throw.
+        if (fromUtc > DateTimeOffset.MaxValue.AddDays(-days))
+        {
+            return new ValidationError([Error.Validation("from", "'from' is too far in the future.")]);
+        }
+
         return new GetTimetableQuery(gymSlug.Trim(), fromUtc, fromUtc.AddDays(days));
     }
 }

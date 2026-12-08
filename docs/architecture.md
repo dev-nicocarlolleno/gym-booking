@@ -160,17 +160,18 @@ Both call handlers and share the problem mapping. Enums travel as names (`"Waitl
 | --- | --- | --- |
 | `GET /api/public/gyms/{slug}/timetable?from=&days=` | anyone | Classes for 1 to 31 days (default 7) with free seats |
 | `GET /api/class-sessions/{id}` | anyone | One class with seat and waitlist counts |
-| `POST /api/class-sessions` | staff | Schedule a class; 201 with `Location` |
-| `POST /api/class-sessions/{id}/cancel` | staff | Cancel the class with a reason |
+| `POST /api/class-sessions` | staff | Schedule a class at the staff member's gym; 201 with `Location` |
+| `POST /api/class-sessions/{id}/cancel` | staff | Cancel the class with a reason; another gym's class is 403 |
 | `POST /api/class-sessions/{id}/bookings` | member | Book; 201 says `Confirmed` or `Waitlisted` with the position |
 | `GET /api/class-sessions/{id}/bookings/{bookingId}` | member | Own booking; someone else's is 404 |
 | `DELETE /api/class-sessions/{id}/bookings/{bookingId}` | member | Cancel own booking; frees the seat for the waitlist |
-| `POST /api/class-sessions/{id}/bookings/{bookingId}/check-in` | staff | Check in at the front desk |
+| `POST /api/class-sessions/{id}/bookings/{bookingId}/check-in` | staff | Check in at the front desk; another gym's class is 403 |
 
 Identity until v0.3 (ADR 14): in Development, `X-Member-Id: {guid}` acts as a member and
-`X-Staff: true` as staff. Outside Development the headers are ignored and protected endpoints
+`X-Staff-Gym-Id: {guid}` as staff of that gym. Outside Development the headers are ignored and protected endpoints
 answer 401. Controllers depend only on the `Member` and `Staff` policies, so Keycloak replaces
-the scheme without touching them.
+the scheme without touching them. Staff act only on their own gym: the use cases compare the
+session's gym with the staff claim and return `Access.OtherGym` (403) otherwise.
 
 ## Error handling
 

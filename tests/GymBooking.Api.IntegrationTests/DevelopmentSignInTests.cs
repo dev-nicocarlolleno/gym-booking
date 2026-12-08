@@ -15,7 +15,7 @@ public sealed class DevelopmentSignInTests(GymBookingApiFactory factory)
         await using var production = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = production.CreateClient();
         client.DefaultRequestHeaders.Add("X-Member-Id", member.Id.Value.ToString());
-        client.DefaultRequestHeaders.Add("X-Staff", "true");
+        client.DefaultRequestHeaders.Add("X-Staff-Gym-Id", gym.Id.Value.ToString());
 
         using var response = await client.PostAsync(
             new Uri($"/api/class-sessions/{session.Id.Value}/bookings", UriKind.Relative), content: null, TestContext.Current.CancellationToken);

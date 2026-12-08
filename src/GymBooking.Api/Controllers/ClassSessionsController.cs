@@ -35,7 +35,7 @@ public sealed class ClassSessionsController : ApiController
         return result.IsSuccess ? Ok(result.Value) : Problem(result.Error);
     }
 
-    /// <summary>Staff: puts a new class on the timetable.</summary>
+    /// <summary>Staff: puts a new class on their own gym's timetable.</summary>
     [HttpPost]
     [Authorize(Policy = GymPolicies.Staff)]
     [ProducesResponseType<ClassSessionResponse>(StatusCodes.Status201Created)]
@@ -50,22 +50,25 @@ public sealed class ClassSessionsController : ApiController
         ArgumentNullException.ThrowIfNull(request);
 
         var command = new ScheduleClassSessionCommand(
-            new GymId(request.GymId), request.Title, request.InstructorName, request.StartsAtUtc, request.EndsAtUtc, request.Capacity);
+            CurrentStaffGymId, request.Title, request.InstructorName, request.StartsAtUtc, request.EndsAtUtc, request.Capacity);
         var scheduled = await schedule.HandleAsync(command, cancellationToken);
         if (scheduled.IsFailure)
         {
             return Problem(scheduled.Error);
         }
 
+        // The class is committed. If reading it back fails (it was changed in between), still say
+        // so with 201 and the Location header, just without a body.
         var created = await getClassSession.HandleAsync(new GetClassSessionQuery(scheduled.Value), cancellationToken);
-        return CreatedAtAction(nameof(GetClassSession), new { id = scheduled.Value.Value }, created.Value);
+        return CreatedAtAction(nameof(GetClassSession), new { id = scheduled.Value.Value }, created.IsSuccess ? created.Value : null);
     }
 
-    /// <summary>Staff: cancels the whole class. Every booked and waitlisted member is affected.</summary>
+    /// <summary>Staff: cancels a class at their own gym. Every booked and waitlisted member is affected.</summary>
     [HttpPost("{id:guid}/cancel")]
     [Authorize(Policy = GymPolicies.Staff)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CancelClassSession(
@@ -76,7 +79,7 @@ public sealed class ClassSessionsController : ApiController
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var result = await handler.HandleAsync(new CancelClassSessionCommand(new ClassSessionId(id), request.Reason), cancellationToken);
+        var result = await handler.HandleAsync(new CancelClassSessionCommand(new ClassSessionId(id), request.Reason, CurrentStaffGymId), cancellationToken);
         return result.IsSuccess ? NoContent() : Problem(result.Error);
     }
 
@@ -102,7 +105,7 @@ public sealed class ClassSessionsController : ApiController
         }
 
         var booking = await getBooking.HandleAsync(new GetMyBookingQuery(sessionId, booked.Value, CurrentMemberId), cancellationToken);
-        return CreatedAtAction(nameof(GetMyBooking), new { id, bookingId = booked.Value.Value }, booking.Value);
+        return CreatedAtAction(nameof(GetMyBooking), new { id, bookingId = booked.Value.Value }, booking.IsSuccess ? booking.Value : null);
     }
 
     /// <summary>Member: gets one of their own bookings, with the waitlist position.</summary>
@@ -138,10 +141,11 @@ public sealed class ClassSessionsController : ApiController
         return result.IsSuccess ? NoContent() : Problem(result.Error);
     }
 
-    /// <summary>Staff: checks a member in at the front desk, inside the check-in window.</summary>
+    /// <summary>Staff: checks a member in at their own gym's front desk, inside the check-in window.</summary>
     [HttpPost("{id:guid}/bookings/{bookingId:guid}/check-in")]
     [Authorize(Policy = GymPolicies.Staff)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CheckIn(
@@ -150,7 +154,7 @@ public sealed class ClassSessionsController : ApiController
         [FromServices] ICommandHandler<CheckInMemberCommand> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new CheckInMemberCommand(new ClassSessionId(id), new BookingId(bookingId)), cancellationToken);
+        var result = await handler.HandleAsync(new CheckInMemberCommand(new ClassSessionId(id), new BookingId(bookingId), CurrentStaffGymId), cancellationToken);
         return result.IsSuccess ? NoContent() : Problem(result.Error);
     }
 }

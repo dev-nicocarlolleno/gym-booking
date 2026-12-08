@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using GymBooking.Api.Controllers.Requests;
+using GymBooking.Application.Abstractions.Authorization;
 using GymBooking.Application.ClassSessions.Queries.GetClassSession;
 using GymBooking.Application.ClassSessions.Queries.GetMyBooking;
 using GymBooking.Domain.ClassSessions;
+using GymBooking.Domain.Gyms;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GymBooking.Api.IntegrationTests;
@@ -114,7 +116,7 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
         var start = GymBookingApiFactory.Now.AddDays(2);
 
         using var response = await memberClient.PostAsJsonAsync(
-            Url("/api/class-sessions"), new ScheduleClassSessionRequest(gym.Id.Value, "Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
+            Url("/api/class-sessions"), new ScheduleClassSessionRequest("Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -123,11 +125,11 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
     public async Task StaffSchedules_ThenTheSessionCanBeRead()
     {
         var gym = await factory.AddGymAsync();
-        using var staff = factory.CreateClientAs(staff: true);
+        using var staff = factory.CreateClientAs(staffOf: gym.Id);
         var start = GymBookingApiFactory.Now.AddDays(2);
 
         using var response = await staff.PostAsJsonAsync(
-            Url("/api/class-sessions"), new ScheduleClassSessionRequest(gym.Id.Value, "Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
+            Url("/api/class-sessions"), new ScheduleClassSessionRequest("Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var created = await response.ReadAsync<ClassSessionResponse>();
@@ -143,11 +145,11 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
     public async Task InvalidSchedule_Returns400WithFieldErrors()
     {
         var gym = await factory.AddGymAsync();
-        using var staff = factory.CreateClientAs(staff: true);
+        using var staff = factory.CreateClientAs(staffOf: gym.Id);
         var start = GymBookingApiFactory.Now.AddDays(2);
 
         using var response = await staff.PostAsJsonAsync(
-            Url("/api/class-sessions"), new ScheduleClassSessionRequest(gym.Id.Value, "", "Mia", start, start.AddHours(1), 0), Json.Options, Ct);
+            Url("/api/class-sessions"), new ScheduleClassSessionRequest("", "Mia", start, start.AddHours(1), 0), Json.Options, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var problem = await response.ReadAsync<ValidationProblemDetails>();
@@ -158,7 +160,7 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
     [Fact]
     public async Task MalformedBody_Returns400WithTheSameErrorCode()
     {
-        using var staff = factory.CreateClientAs(staff: true);
+        using var staff = factory.CreateClientAs(staffOf: GymId.New());
         using var body = new StringContent("{ \"title\": ", System.Text.Encoding.UTF8, "application/json");
 
         using var response = await staff.PostAsync(Url("/api/class-sessions"), body, Ct);
@@ -174,7 +176,7 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
         var soon = await factory.AddSessionAsync(gym.Id, capacity: 5, start: DateTimeOffset.UtcNow.AddMinutes(10));
         var member = (await factory.AddMembersAsync(gym.Id, 1)).Single();
         using var memberClient = factory.CreateClientAs(member.Id);
-        using var staff = factory.CreateClientAs(staff: true);
+        using var staff = factory.CreateClientAs(staffOf: gym.Id);
         using var booked = await memberClient.PostAsync(Url($"/api/class-sessions/{soon.Id.Value}/bookings"), content: null, Ct);
         var booking = await booked.ReadAsync<BookingResponse>();
 
@@ -200,5 +202,77 @@ public sealed class ClassSessionsApiTests(GymBookingApiFactory factory)
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.ReadAsync<ProblemDetails>()).Extensions["errorCode"]!.ToString().ShouldBe(ClassSessionErrors.NotFound.Code);
+    }
+
+    [Fact]
+    public async Task StaffSchedule_AtTheirOwnGym()
+    {
+        var gym = await factory.AddGymAsync();
+        using var staff = factory.CreateClientAs(staffOf: gym.Id);
+        var start = GymBookingApiFactory.Now.AddDays(2);
+
+        using var response = await staff.PostAsJsonAsync(
+            Url("/api/class-sessions"), new ScheduleClassSessionRequest("Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
+
+        (await response.ReadAsync<ClassSessionResponse>()).GymId.ShouldBe(gym.Id.Value);
+    }
+
+    [Fact]
+    public async Task StaffOfAnotherGym_CannotCancelOrCheckIn()
+    {
+        var gym = await factory.AddGymAsync();
+        var otherGym = await factory.AddGymAsync();
+        var soon = await factory.AddSessionAsync(gym.Id, capacity: 5, start: DateTimeOffset.UtcNow.AddMinutes(10));
+        var member = (await factory.AddMembersAsync(gym.Id, 1)).Single();
+        using var memberClient = factory.CreateClientAs(member.Id);
+        using var outsider = factory.CreateClientAs(staffOf: otherGym.Id);
+        using var booked = await memberClient.PostAsync(Url($"/api/class-sessions/{soon.Id.Value}/bookings"), content: null, Ct);
+        var booking = await booked.ReadAsync<BookingResponse>();
+
+        using var checkIn = await outsider.PostAsync(Url($"/api/class-sessions/{soon.Id.Value}/bookings/{booking.Id}/check-in"), content: null, Ct);
+        using var cancel = await outsider.PostAsJsonAsync(
+            Url($"/api/class-sessions/{soon.Id.Value}/cancel"), new CancelClassSessionRequest("Not my class"), Json.Options, Ct);
+
+        checkIn.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await checkIn.ReadAsync<ProblemDetails>()).Extensions["errorCode"]!.ToString().ShouldBe(AccessErrors.OtherGym.Code);
+        cancel.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var session = await factory.LoadSessionAsync(soon.Id);
+        session.Status.ShouldBe(ClassSessionStatus.Scheduled);
+        session.Bookings.Single().Status.ShouldBe(BookingStatus.Confirmed);
+    }
+
+    [Fact]
+    public async Task StaffHeaderWithAnEmptyMemberHeader_StillActsAsStaff()
+    {
+        var gym = await factory.AddGymAsync();
+        using var staff = factory.CreateClientAs(staffOf: gym.Id);
+        staff.DefaultRequestHeaders.Add("X-Member-Id", "");
+        var start = GymBookingApiFactory.Now.AddDays(2);
+
+        using var response = await staff.PostAsJsonAsync(
+            Url("/api/class-sessions"), new ScheduleClassSessionRequest("Yoga", "Mia", start, start.AddHours(1), 10), Json.Options, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task WaitlistPosition_SkipsMembersWhoCannotBeNext()
+    {
+        var gym = await factory.AddGymAsync();
+        var session = await factory.AddSessionAsync(gym.Id, capacity: 1);
+        var members = await factory.AddMembersAsync(gym.Id, 3);
+        using var seated = factory.CreateClientAs(members[0].Id);
+        using var suspended = factory.CreateClientAs(members[1].Id);
+        using var waiting = factory.CreateClientAs(members[2].Id);
+        using var _ = await seated.PostAsync(Url($"/api/class-sessions/{session.Id.Value}/bookings"), content: null, Ct);
+        using var __ = await suspended.PostAsync(Url($"/api/class-sessions/{session.Id.Value}/bookings"), content: null, Ct);
+        using var booked = await waiting.PostAsync(Url($"/api/class-sessions/{session.Id.Value}/bookings"), content: null, Ct);
+        var booking = await booked.ReadAsync<BookingResponse>();
+        booking.WaitlistPosition.ShouldBe(2);
+
+        await factory.SuspendMemberAsync(members[1].Id);
+
+        var read = await waiting.GetFromJsonAsync<BookingResponse>(Url($"/api/class-sessions/{session.Id.Value}/bookings/{booking.Id}"), Json.Options, Ct);
+        read!.WaitlistPosition.ShouldBe(1);
     }
 }

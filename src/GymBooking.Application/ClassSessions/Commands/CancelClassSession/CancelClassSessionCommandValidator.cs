@@ -9,6 +9,7 @@ internal sealed class CancelClassSessionCommandValidator : AbstractValidator<Can
     public CancelClassSessionCommandValidator()
     {
         RuleFor(command => command.ClassSessionId.Value).NotEmpty().OverridePropertyName(nameof(CancelClassSessionCommand.ClassSessionId));
+        RuleFor(command => command.StaffGymId.Value).NotEmpty().OverridePropertyName(nameof(CancelClassSessionCommand.StaffGymId));
         RuleFor(command => command.Reason).RequiredText(ClassSession.MaxCancellationReasonLength);
     }
 }

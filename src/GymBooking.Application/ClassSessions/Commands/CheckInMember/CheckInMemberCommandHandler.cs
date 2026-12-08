@@ -1,3 +1,4 @@
+using GymBooking.Application.Abstractions.Authorization;
 using GymBooking.Application.Abstractions.Messaging;
 using GymBooking.Application.Abstractions.Persistence;
 using GymBooking.Domain.Abstractions;
@@ -17,6 +18,11 @@ internal sealed class CheckInMemberCommandHandler(
         if (session is null)
         {
             return ClassSessionErrors.NotFound;
+        }
+
+        if (session.GymId != command.StaffGymId)
+        {
+            return AccessErrors.OtherGym;
         }
 
         var gym = await gyms.GetByIdAsync(session.GymId, cancellationToken);

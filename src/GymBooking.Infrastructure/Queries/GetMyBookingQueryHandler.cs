@@ -2,6 +2,7 @@ using GymBooking.Application.Abstractions.Messaging;
 using GymBooking.Application.ClassSessions.Queries.GetMyBooking;
 using GymBooking.Domain.Abstractions;
 using GymBooking.Domain.ClassSessions;
+using GymBooking.Domain.Members;
 using GymBooking.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,8 +12,10 @@ internal sealed class GetMyBookingQueryHandler(GymBookingDbContext db) : IQueryH
 {
     public async Task<Result<BookingResponse>> HandleAsync(GetMyBookingQuery query, CancellationToken cancellationToken)
     {
-        // The waitlist is served in booking order, so the position is the number of waitlisted
-        // bookings made before this one, plus one.
+        // The waitlist is served in booking order, but ClassSession.PromoteFromWaitlist skips members
+        // who may not book (Member.CanBookAt, and same gym). So the position counts only eligible
+        // members booked earlier, plus one. The rule is repeated here in SQL so the read model never
+        // loads aggregates; keep the two in step.
         var row = await db.ClassSessions.AsNoTracking()
             .Where(session => session.Id == query.ClassSessionId)
             .SelectMany(session => session.Bookings
@@ -22,7 +25,15 @@ internal sealed class GetMyBookingQueryHandler(GymBookingDbContext db) : IQueryH
                     booking.Id,
                     booking.Status,
                     booking.BookedAtUtc,
-                    WaitlistedAhead = session.Bookings.Count(other => other.Status == BookingStatus.Waitlisted && other.Sequence < booking.Sequence),
+                    WaitlistedAhead = session.Bookings.Count(other =>
+                        other.Status == BookingStatus.Waitlisted
+                        && other.Sequence < booking.Sequence
+                        && db.Members.Any(member =>
+                            member.Id == other.MemberId
+                            && member.GymId == session.GymId
+                            && member.Status == MemberStatus.Active
+                            && member.Membership.ValidFromUtc <= session.TimeSlot.StartUtc
+                            && session.TimeSlot.StartUtc < member.Membership.ValidUntilUtc)),
                 }))
             .SingleOrDefaultAsync(cancellationToken);
 

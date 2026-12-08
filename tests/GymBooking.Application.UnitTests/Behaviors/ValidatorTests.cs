@@ -40,7 +40,7 @@ public sealed class ValidatorTests
     {
         var paddedButValid = $"  {new string('r', ClassSession.MaxCancellationReasonLength)}  ";
 
-        new CancelClassSessionCommandValidator().Validate(new CancelClassSessionCommand(ClassSessionId.New(), paddedButValid))
+        new CancelClassSessionCommandValidator().Validate(new CancelClassSessionCommand(ClassSessionId.New(), paddedButValid, GymId.New()))
             .IsValid.ShouldBeTrue();
     }
 }

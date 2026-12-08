@@ -1,8 +1,10 @@
 namespace GymBooking.Api.Controllers.Requests;
 
-/// <summary>Body of <c>POST /api/class-sessions</c>. Times are UTC instants.</summary>
+/// <summary>
+/// Body of <c>POST /api/class-sessions</c>. Times are UTC instants. The class is scheduled at the
+/// signed-in staff member's own gym, so the body has no gym id.
+/// </summary>
 public sealed record ScheduleClassSessionRequest(
-    Guid GymId,
     string Title,
     string InstructorName,
     DateTimeOffset StartsAtUtc,

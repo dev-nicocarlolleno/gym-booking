@@ -71,4 +71,37 @@ public sealed class TimetableEndpointTests(GymBookingApiFactory factory)
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.ReadAsync<ProblemDetails>()).Extensions["errorCode"]!.ToString().ShouldBe("Gym.NotFound");
     }
+
+    [Theory]
+    [InlineData("days=abc", "days")]
+    [InlineData("days=1.5", "days")]
+    [InlineData("from=garbage", "from")]
+    [InlineData("from=9999-12-31T00:00:00Z", "from")]
+    public async Task UnreadableOrOutOfRangeQuery_Returns400ValidationProblem(string queryString, string field)
+    {
+        var gym = await factory.AddGymAsync();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri($"/api/public/gyms/{gym.Slug}/timetable?{queryString}", UriKind.Relative), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await response.ReadAsync<ValidationProblemDetails>();
+        problem.Errors.Keys.ShouldContain(field);
+        problem.Extensions["errorCode"]!.ToString().ShouldBe("Validation.Failed");
+    }
+
+    [Fact]
+    public async Task From_ShiftsTheRange()
+    {
+        var gym = await factory.AddGymAsync();
+        var start = GymBookingApiFactory.Now.AddDays(20);
+        var session = await factory.AddSessionAsync(gym.Id, capacity: 4, start: start);
+        using var client = factory.CreateClient();
+        var from = Uri.EscapeDataString(start.AddDays(-1).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+
+        var timetable = await client.GetFromJsonAsync<TimetableResponse>(
+            new Uri($"/api/public/gyms/{gym.Slug}/timetable?from={from}", UriKind.Relative), Json.Options, Ct);
+
+        timetable!.Sessions.Select(entry => entry.Id).ShouldBe([session.Id.Value]);
+    }
 }
