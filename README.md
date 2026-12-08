@@ -7,10 +7,10 @@ Staff schedule sessions and check members in.
 The project exists to show backend design done properly: Clean Architecture, tactical DDD,
 CQRS without a mediator library, and tests that keep the architecture honest.
 
-> **Status: v0.2 in progress.** The domain model, the use cases and persistence are done:
-> scheduling, booking, cancelling and check-in run through a logging, validation and transaction
-> pipeline and are stored in SQL Server, protected against parallel bookings of the last seat.
-> The HTTP API comes next. See the [release plan](#release-plan).
+> **Status: v0.2 done.** A working HTTP API on SQL Server: staff schedule classes and check
+> members in, members book, join the waitlist and cancel, and anyone can read the public
+> timetable. Parallel bookings of the last seat are tested against a real database. Sign-in is a
+> Development-only stand-in until Keycloak in v0.3. See the [release plan](#release-plan).
 
 ## Architecture
 
@@ -57,14 +57,25 @@ dotnet run --project src/GymBooking.Api
 In Development the API applies migrations and seeds a sample gym, members and classes on startup.
 Then open `http://localhost:5106/scalar` for the API reference, or `http://localhost:5106/health/ready`.
 
+Try it:
+
+```bash
+curl http://localhost:5106/api/public/gyms/downtown-fitness/timetable
+# Book as a member (Development only; any seeded member id from the Members table):
+curl -X POST http://localhost:5106/api/class-sessions/{sessionId}/bookings -H "X-Member-Id: {memberId}"
+```
+
+Staff endpoints take `X-Staff: true`. In Scalar, fill in both headers under Authentication.
+The full endpoint list is in [`docs/architecture.md`](docs/architecture.md#http-api).
+
 In Visual Studio, open `GymBooking.slnx` and run the `GymBooking.Api` project.
 
 ## Release plan
 
 | Version | Scope |
 | --- | --- |
-| **v0.1** | Skeleton: layers, building blocks, composition root, architecture tests, CI |
-| v0.2 | Domain model and use cases, EF Core with SQL Server, public timetable |
+| v0.1 | Skeleton: layers, building blocks, composition root, architecture tests, CI |
+| **v0.2** | Domain model and use cases, EF Core with SQL Server, HTTP API, public timetable |
 | v0.3 | Keycloak sign-in and the React app |
 | v0.4 | Transactional outbox and background jobs (shipped switched off) |
 | v0.5 | Deployment to Azure free tiers |

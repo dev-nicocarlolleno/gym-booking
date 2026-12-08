@@ -7,7 +7,7 @@ work lands.
 | --- | --- | --- |
 | 1 | [Clean Architecture with four projects](0001-clean-architecture.md) | Accepted |
 | 2 | [Bookings inside the ClassSession aggregate](0002-bookings-inside-class-session.md) | Accepted |
-| 3 | Simplified CQRS: one database, read handlers in Infrastructure | v0.2 |
+| 3 | [Simplified CQRS: one database, read handlers in Infrastructure](0003-simplified-cqrs.md) | Accepted |
 | 4 | [No mediator library; DI decorators](0004-no-mediator-library.md) | Accepted |
 | 5 | [Result pattern for expected failures](0005-result-pattern.md) | Accepted |
 | 6 | [Optimistic concurrency with root update plus filtered unique index](0006-optimistic-concurrency.md) | Accepted |
@@ -18,3 +18,4 @@ work lands.
 | 11 | [Test library choices](0011-test-libraries.md) | Accepted |
 | 12 | [FluentValidation for use-case validation](0012-fluentvalidation.md) | Accepted |
 | 13 | [Azure free-tier hosting; background jobs off by default](0013-free-tier-hosting-jobs-off.md) | Accepted |
+| 14 | [Temporary Development sign-in with headers until Keycloak](0014-temporary-development-sign-in.md) | Accepted, until v0.3 |

@@ -1,6 +1,10 @@
+using System.Globalization;
+using System.Security.Claims;
 using GymBooking.Api.Errors;
+using GymBooking.Api.Identity;
 using GymBooking.Application.Abstractions.Validation;
 using GymBooking.Domain.Abstractions;
+using GymBooking.Domain.Members;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -14,6 +18,12 @@ namespace GymBooking.Api.Controllers;
 [Produces("application/json")]
 public abstract class ApiController : ControllerBase
 {
+    /// <summary>The signed-in member. Only valid on actions that require the member policy.</summary>
+    protected MemberId CurrentMemberId =>
+        new(Guid.Parse(
+            User.FindFirstValue(GymClaims.MemberId) ?? throw new InvalidOperationException("This action must require the member policy."),
+            CultureInfo.InvariantCulture));
+
     protected ObjectResult Problem(Error error)
     {
         ArgumentNullException.ThrowIfNull(error);

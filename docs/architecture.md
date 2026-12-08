@@ -10,9 +10,9 @@ and keep the code organized so each rule has one obvious home.
 ```
 src/
   GymBooking.Domain/          Abstractions/, Gyms/, Members/, ClassSessions/
-  GymBooking.Application/     Abstractions/, Behaviors/ (decorators), ClassSessions/Commands/<UseCase>/
-  GymBooking.Infrastructure/  Jobs/, Persistence/ (DbContext, Configurations/, Repositories/, Migrations/); Queries/, Outbox/, Identity/ later
-  GymBooking.Api/             Controllers/, Endpoints/, Errors/, Program.cs
+  GymBooking.Application/     Abstractions/, Behaviors/ (decorators), ClassSessions/Commands|Queries/<UseCase>/, Gyms/Queries/
+  GymBooking.Infrastructure/  Jobs/, Persistence/ (DbContext, Configurations/, Repositories/, Migrations/), Queries/; Outbox/ later
+  GymBooking.Api/             Controllers/, Endpoints/, Errors/, Identity/, Program.cs
 tests/
   GymBooking.Domain.UnitTests/
   GymBooking.Application.UnitTests/
@@ -151,13 +151,35 @@ unique index keeps one active booking per member per session even if a bug slipp
 
 Value objects are C# records, so there is no `ValueObject` base class.
 
+## HTTP API
+
+Controllers serve the business API; the anonymous public timetable is a minimal API (ADR 8).
+Both call handlers and share the problem mapping. Enums travel as names (`"Waitlisted"`).
+
+| Method and route | Who | Does |
+| --- | --- | --- |
+| `GET /api/public/gyms/{slug}/timetable?from=&days=` | anyone | Classes for 1 to 31 days (default 7) with free seats |
+| `GET /api/class-sessions/{id}` | anyone | One class with seat and waitlist counts |
+| `POST /api/class-sessions` | staff | Schedule a class; 201 with `Location` |
+| `POST /api/class-sessions/{id}/cancel` | staff | Cancel the class with a reason |
+| `POST /api/class-sessions/{id}/bookings` | member | Book; 201 says `Confirmed` or `Waitlisted` with the position |
+| `GET /api/class-sessions/{id}/bookings/{bookingId}` | member | Own booking; someone else's is 404 |
+| `DELETE /api/class-sessions/{id}/bookings/{bookingId}` | member | Cancel own booking; frees the seat for the waitlist |
+| `POST /api/class-sessions/{id}/bookings/{bookingId}/check-in` | staff | Check in at the front desk |
+
+Identity until v0.3 (ADR 14): in Development, `X-Member-Id: {guid}` acts as a member and
+`X-Staff: true` as staff. Outside Development the headers are ignored and protected endpoints
+answer 401. Controllers depend only on the `Member` and `Staff` policies, so Keycloak replaces
+the scheme without touching them.
+
 ## Error handling
 
 - Expected failures are `Result` values with an `Error` from a per-aggregate catalog.
 - `ErrorType` maps to HTTP in one place: Validation 400, Forbidden 403, NotFound 404,
   Conflict 409, anything else 422.
 - Responses are RFC 9457 problem details with an `errorCode` and a `traceId`. A `ValidationError`
-  becomes a validation problem with an `errors` object keyed by field.
+  becomes a validation problem with an `errors` object keyed by field. A body that cannot be read
+  at all gets the same shape and the same `Validation.Failed` code.
 - Exceptions are for bugs and infrastructure failures only.
 
 ## Enforced by tests
@@ -167,6 +189,7 @@ Value objects are C# records, so there is no `ValueObject` base class.
 - Infrastructure does not depend on Api.
 - Command, query and event handlers are sealed. Domain events are sealed.
 - Concrete controllers inherit `ApiController`.
+- The Development sign-in headers are ignored when the app runs as Production.
 - Domain types have no public setters; state changes only through methods.
 - The shipped configuration keeps every background job off.
 - Parallel bookings against a real SQL Server never confirm more members than the capacity.

@@ -1,7 +1,12 @@
+using GymBooking.Application.Abstractions.Messaging;
 using GymBooking.Application.Abstractions.Persistence;
+using GymBooking.Application.ClassSessions.Queries.GetClassSession;
+using GymBooking.Application.ClassSessions.Queries.GetMyBooking;
+using GymBooking.Application.Gyms.Queries.GetTimetable;
 using GymBooking.Infrastructure.Jobs;
 using GymBooking.Infrastructure.Persistence;
 using GymBooking.Infrastructure.Persistence.Repositories;
+using GymBooking.Infrastructure.Queries;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +23,7 @@ public static class DependencyInjection
 
     /// <summary>
     /// Registers the Infrastructure layer: the clock, background job settings and EF Core
-    /// persistence on SQL Server; read-side query handlers, identity and the outbox later.
+    /// persistence on SQL Server and the read-side query handlers; identity and the outbox later.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -39,6 +44,11 @@ public static class DependencyInjection
         services.AddScoped<IGymRepository, GymRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IClassSessionRepository, ClassSessionRepository>();
+
+        // Read side: query handlers project straight from the DbContext, without aggregates.
+        services.AddScoped<IQueryHandler<GetClassSessionQuery, ClassSessionResponse>, GetClassSessionQueryHandler>();
+        services.AddScoped<IQueryHandler<GetMyBookingQuery, BookingResponse>, GetMyBookingQueryHandler>();
+        services.AddScoped<IQueryHandler<GetTimetableQuery, TimetableResponse>, GetTimetableQueryHandler>();
 
         services.AddHealthChecks().AddDbContextCheck<GymBookingDbContext>("database", tags: [HealthTags.Ready]);
 

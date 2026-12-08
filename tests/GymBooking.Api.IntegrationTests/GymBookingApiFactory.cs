@@ -68,12 +68,12 @@ public sealed class GymBookingApiFactory : WebApplicationFactory<Program>, IAsyn
         return members;
     }
 
-    /// <summary>Saves a session starting one day from now, one hour long.</summary>
-    internal async Task<ClassSession> AddSessionAsync(GymId gymId, int capacity)
+    /// <summary>Saves a one-hour session starting at <paramref name="start"/> (default: one day from now).</summary>
+    internal async Task<ClassSession> AddSessionAsync(GymId gymId, int capacity, DateTimeOffset? start = null, string title = "Spin")
     {
-        var start = Now.AddDays(1);
+        var startsAt = start ?? Now.AddDays(1);
         var session = ClassSession.Schedule(
-            gymId, "Spin", "Jo Tan", TimeSlot.Create(start, start.AddHours(1)).Value, Capacity.Create(capacity).Value, Now).Value;
+            gymId, title, "Jo Tan", TimeSlot.Create(startsAt, startsAt.AddHours(1)).Value, Capacity.Create(capacity).Value, Now).Value;
 
         await SaveAsync(db => db.ClassSessions.Add(session));
         return session;
@@ -85,6 +85,23 @@ public sealed class GymBookingApiFactory : WebApplicationFactory<Program>, IAsyn
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GymBookingDbContext>();
         return await db.ClassSessions.AsNoTracking().SingleAsync(session => session.Id == id);
+    }
+
+    /// <summary>A client that sends the Development sign-in headers.</summary>
+    internal HttpClient CreateClientAs(MemberId? member = null, bool staff = false)
+    {
+        var client = CreateClient();
+        if (member is { } id)
+        {
+            client.DefaultRequestHeaders.Add("X-Member-Id", id.Value.ToString());
+        }
+
+        if (staff)
+        {
+            client.DefaultRequestHeaders.Add("X-Staff", "true");
+        }
+
+        return client;
     }
 
     private async Task SaveAsync(Action<GymBookingDbContext> change)
