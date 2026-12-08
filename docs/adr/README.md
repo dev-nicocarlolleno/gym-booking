@@ -6,7 +6,7 @@ work lands.
 | # | Decision | Status |
 | --- | --- | --- |
 | 1 | [Clean Architecture with four projects](0001-clean-architecture.md) | Accepted |
-| 2 | Bookings inside the ClassSession aggregate | v0.2 |
+| 2 | [Bookings inside the ClassSession aggregate](0002-bookings-inside-class-session.md) | Accepted |
 | 3 | Simplified CQRS: one database, read handlers in Infrastructure | v0.2 |
 | 4 | [No mediator library; DI decorators](0004-no-mediator-library.md) | Accepted |
 | 5 | [Result pattern for expected failures](0005-result-pattern.md) | Accepted |

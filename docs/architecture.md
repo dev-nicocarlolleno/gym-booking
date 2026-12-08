@@ -9,7 +9,7 @@ and keep the code organized so each rule has one obvious home.
 
 ```
 src/
-  GymBooking.Domain/          Abstractions/ now; Gyms/, Members/, ClassSessions/ from v0.2
+  GymBooking.Domain/          Abstractions/, Gyms/, Members/, ClassSessions/
   GymBooking.Application/     Abstractions/Messaging, Abstractions/Persistence; use cases per feature
   GymBooking.Infrastructure/  Jobs/ now; Persistence/, Queries/, Outbox/, Identity/ later
   GymBooking.Api/             Controllers/, Endpoints/, Errors/, Program.cs
@@ -30,7 +30,49 @@ tests/
 Inside each layer, code is grouped by feature (`ClassSessions/Commands/BookClassSession/`),
 not by technical type.
 
-## Building blocks (v0.1)
+## Domain model
+
+Three aggregates. They reference each other by id only.
+
+| Aggregate | Holds | Behavior |
+| --- | --- | --- |
+| `Gym` | Name, slug, time zone, `BookingPolicy` | `Create`, `Rename`, `ChangeBookingPolicy` |
+| `Member` | Gym, user account, name, `Email`, `Membership`, status, late-cancel and no-show counts | `Register`, `CanBookAt`, `RenewMembership`, `Suspend`, `Reactivate` |
+| `ClassSession` | Gym, title, instructor, `TimeSlot`, `Capacity`, status, `Booking` children | `Schedule`, `Book`, `CancelBooking`, `CheckIn`, `Complete`, `Cancel` |
+
+`BookingPolicy` sets the booking window, the late-cancellation cutoff, the check-in window and the
+waitlist size. The application passes it into `ClassSession` methods together with the current
+time, so the domain never looks anything up and never reads a clock.
+
+### Booking state machine
+
+```
+Book ─► Confirmed ─► CheckedIn
+   │       ├──────► Cancelled / LateCancelled (after the cutoff)
+   │       └──────► NoShow (session completed without check-in)
+   │
+   └─► Waitlisted ─► Confirmed (a seat freed up; first in line, same call)
+           ├──────► Cancelled (never late)
+           └──────► Expired (session completed while still waiting)
+```
+
+Session cancellation moves every Confirmed or Waitlisted booking to Cancelled.
+Any other transition returns `ClassSession.InvalidBookingTransition`.
+
+### Rules
+
+- **Book:** same gym; session scheduled and not started; inside the booking window; member not
+  suspended and membership active at the start; one active booking per member; a free seat
+  confirms, otherwise the waitlist if it has room, otherwise `ClassSession.Full`.
+- **Cancel booking:** before the start. A confirmed seat cancelled after the cutoff is late and
+  raises `LateCancellationRecorded`. A freed seat promotes the first waitlisted booking.
+- **Check in:** confirmed bookings only, inside the check-in window. A checked-in member keeps the seat.
+- **Complete:** after the end. Confirmed becomes NoShow (raises `NoShowRecorded`), Waitlisted becomes Expired.
+- **Cancel session:** before the end, with a reason. Raises `ClassSessionCancelled` with the affected members.
+
+Every error has a stable code in `GymErrors`, `MemberErrors` or `ClassSessionErrors`.
+
+## Building blocks
 
 | Type | Layer | Purpose |
 | --- | --- | --- |
@@ -63,6 +105,7 @@ Value objects are C# records, so there is no `ValueObject` base class.
 - Infrastructure does not depend on Api.
 - Command, query and event handlers are sealed. Domain events are sealed.
 - Concrete controllers inherit `ApiController`.
+- Domain types have no public setters; state changes only through methods.
 - The shipped configuration keeps every background job off.
 
 ## Decisions

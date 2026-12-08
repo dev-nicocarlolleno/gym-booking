@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using GymBooking.Api.Controllers;
 using GymBooking.Application.Abstractions.Messaging;
 using GymBooking.Domain.Abstractions;
@@ -61,4 +63,20 @@ public sealed class ConventionTests
 
         result.ShouldPass();
     }
+
+    [Fact]
+    public void DomainTypes_HaveNoPublicSetters()
+    {
+        // State changes only through behavior methods. Init-only setters (used by records) are allowed.
+        var offenders = Layers.Domain.GetTypes()
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(property => property.SetMethod is { IsPublic: true } setter && !IsInitOnly(setter))
+            .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
+            .ToList();
+
+        offenders.ShouldBeEmpty();
+    }
+
+    private static bool IsInitOnly(MethodInfo setter) =>
+        setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 }
