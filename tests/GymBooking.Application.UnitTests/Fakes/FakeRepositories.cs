@@ -18,11 +18,14 @@ internal sealed class FakeMemberRepository : IMemberRepository
 {
     public Dictionary<MemberId, Member> Items { get; } = [];
 
+    public int GetByIdsCalls { get; private set; }
+
     public Task<Member?> GetByIdAsync(MemberId id, CancellationToken cancellationToken) =>
         Task.FromResult(Items.GetValueOrDefault(id));
 
     public Task<IReadOnlyList<Member>> GetByIdsAsync(IReadOnlyCollection<MemberId> ids, CancellationToken cancellationToken)
     {
+        GetByIdsCalls++;
         IReadOnlyList<Member> found = [.. ids.Select(Items.GetValueOrDefault).OfType<Member>()];
         return Task.FromResult(found);
     }

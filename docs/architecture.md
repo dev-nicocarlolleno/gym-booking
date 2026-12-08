@@ -89,7 +89,7 @@ Each use case is a folder with a command, a validator and a handler:
 | --- | --- | --- |
 | `ScheduleClassSession` | Staff | Puts a class on the timetable; returns its id |
 | `BookClassSession` | Member | Confirms a seat, or a waitlist place when full; returns the booking id |
-| `CancelBooking` | Member | Cancels their own booking; a freed seat goes to the waitlist |
+| `CancelBooking` | Member | Cancels their own booking (anyone else's is reported as not found); a freed seat goes to the waitlist |
 | `CheckInMember` | Staff | Checks a confirmed member in at the door |
 | `CancelClassSession` | Staff | Cancels the whole class before it starts |
 
@@ -104,7 +104,8 @@ Every command handler is wrapped by DI decorators, registered with Scrutor in `A
 Logging  ->  Validation  ->  Transaction  ->  Handler
 ```
 
-- **Logging** records the command, its outcome (with the error code on failure) and its duration.
+- **Logging** records the command, its outcome (with the error code on failure, or the exception
+  if it threw) and its duration.
 - **Validation** runs the command's FluentValidation validators. Any failure returns a
   `ValidationError` listing every broken rule, and the handler never runs.
 - **Transaction** commits through `IUnitOfWork` only when the handler succeeded.
@@ -113,7 +114,9 @@ Tests resolve handlers from the real registrations to prove the order, that fail
 saved, and that every command has a validator.
 
 Until EF Core arrives (step 3), Infrastructure provides a temporary in-memory store so the app
-can start. It has no transactions or concurrency checks and will be replaced, not extended.
+can start. Requests take turns through a lock, so two commands never change data at once. It
+cannot roll back, which is safe only because every domain method checks all its rules before it
+changes anything. It will be replaced, not extended.
 
 ## Building blocks
 

@@ -5,29 +5,39 @@ using GymBooking.Domain.Members;
 
 namespace GymBooking.Infrastructure.Persistence.InMemory;
 
-internal sealed class InMemoryGymRepository(InMemoryStore store) : IGymRepository
+internal sealed class InMemoryGymRepository(InMemoryStore store, InMemoryRequestLock requestLock) : IGymRepository
 {
-    public Task<Gym?> GetByIdAsync(GymId id, CancellationToken cancellationToken) =>
-        Task.FromResult(store.Gyms.GetValueOrDefault(id));
-}
-
-internal sealed class InMemoryMemberRepository(InMemoryStore store) : IMemberRepository
-{
-    public Task<Member?> GetByIdAsync(MemberId id, CancellationToken cancellationToken) =>
-        Task.FromResult(store.Members.GetValueOrDefault(id));
-
-    public Task<IReadOnlyList<Member>> GetByIdsAsync(IReadOnlyCollection<MemberId> ids, CancellationToken cancellationToken)
+    public async Task<Gym?> GetByIdAsync(GymId id, CancellationToken cancellationToken)
     {
-        IReadOnlyList<Member> found = [.. ids.Select(store.Members.GetValueOrDefault).OfType<Member>()];
-        return Task.FromResult(found);
+        await requestLock.EnterAsync(cancellationToken);
+        return store.Gyms.GetValueOrDefault(id);
     }
 }
 
-internal sealed class InMemoryClassSessionRepository(InMemoryStore store) : IClassSessionRepository
+internal sealed class InMemoryMemberRepository(InMemoryStore store, InMemoryRequestLock requestLock) : IMemberRepository
 {
-    public Task<ClassSession?> GetByIdAsync(ClassSessionId id, CancellationToken cancellationToken) =>
-        Task.FromResult(store.ClassSessions.GetValueOrDefault(id));
+    public async Task<Member?> GetByIdAsync(MemberId id, CancellationToken cancellationToken)
+    {
+        await requestLock.EnterAsync(cancellationToken);
+        return store.Members.GetValueOrDefault(id);
+    }
 
+    public async Task<IReadOnlyList<Member>> GetByIdsAsync(IReadOnlyCollection<MemberId> ids, CancellationToken cancellationToken)
+    {
+        await requestLock.EnterAsync(cancellationToken);
+        return [.. ids.Select(store.Members.GetValueOrDefault).OfType<Member>()];
+    }
+}
+
+internal sealed class InMemoryClassSessionRepository(InMemoryStore store, InMemoryRequestLock requestLock) : IClassSessionRepository
+{
+    public async Task<ClassSession?> GetByIdAsync(ClassSessionId id, CancellationToken cancellationToken)
+    {
+        await requestLock.EnterAsync(cancellationToken);
+        return store.ClassSessions.GetValueOrDefault(id);
+    }
+
+    /// <summary>Only called after a repository load in the same request, so the request lock is already held.</summary>
     public void Add(ClassSession classSession)
     {
         ArgumentNullException.ThrowIfNull(classSession);
@@ -35,7 +45,10 @@ internal sealed class InMemoryClassSessionRepository(InMemoryStore store) : ICla
     }
 }
 
-/// <summary>Objects in the store are changed in place, so there is nothing to save yet.</summary>
+/// <summary>
+/// Objects in the store are changed in place, so there is nothing to save, and nothing to roll back
+/// on failure. That is safe only because domain methods check every rule before changing anything.
+/// </summary>
 internal sealed class InMemoryUnitOfWork : IUnitOfWork
 {
     public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;

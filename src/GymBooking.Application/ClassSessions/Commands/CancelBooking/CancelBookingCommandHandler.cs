@@ -3,6 +3,7 @@ using GymBooking.Application.Abstractions.Persistence;
 using GymBooking.Domain.Abstractions;
 using GymBooking.Domain.ClassSessions;
 using GymBooking.Domain.Gyms;
+using GymBooking.Domain.Members;
 
 namespace GymBooking.Application.ClassSessions.Commands.CancelBooking;
 
@@ -20,15 +21,11 @@ internal sealed class CancelBookingCommandHandler(
             return ClassSessionErrors.NotFound;
         }
 
+        // Someone else's booking is reported as not found, so ids cannot be probed.
         var booking = session.Bookings.FirstOrDefault(candidate => candidate.Id == command.BookingId);
-        if (booking is null)
+        if (booking is null || booking.MemberId != command.MemberId)
         {
             return ClassSessionErrors.BookingNotFound;
-        }
-
-        if (booking.MemberId != command.MemberId)
-        {
-            return ClassSessionErrors.NotYourBooking;
         }
 
         var gym = await gyms.GetByIdAsync(session.GymId, cancellationToken);
@@ -37,13 +34,24 @@ internal sealed class CancelBookingCommandHandler(
             return GymErrors.NotFound;
         }
 
-        // The session checks these members are still allowed to book before promoting one of them.
-        var waitlistedIds = session.Bookings
-            .Where(candidate => candidate.Status == BookingStatus.Waitlisted)
-            .Select(candidate => candidate.MemberId)
-            .ToList();
-        var waitlistedMembers = await members.GetByIdsAsync(waitlistedIds, cancellationToken);
+        var now = timeProvider.GetUtcNow();
 
-        return session.CancelBooking(command.BookingId, gym, waitlistedMembers, timeProvider.GetUtcNow());
+        // A seat can only be handed on when a confirmed booking is cancelled in time. Only then are
+        // the waitlisted members loaded, so the session can check they may still book.
+        var mayPromote = booking.Status == BookingStatus.Confirmed
+            && session.Status == ClassSessionStatus.Scheduled
+            && now < session.TimeSlot.StartUtc;
+
+        IReadOnlyList<Member> waitlistedMembers = [];
+        if (mayPromote)
+        {
+            var waitlistedIds = session.Bookings
+                .Where(candidate => candidate.Status == BookingStatus.Waitlisted)
+                .Select(candidate => candidate.MemberId)
+                .ToList();
+            waitlistedMembers = await members.GetByIdsAsync(waitlistedIds, cancellationToken);
+        }
+
+        return session.CancelBooking(command.BookingId, gym, waitlistedMembers, now);
     }
 }

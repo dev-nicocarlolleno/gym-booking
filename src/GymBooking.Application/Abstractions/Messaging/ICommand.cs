@@ -10,9 +10,10 @@ public interface ICommand;
 public interface ICommand<TResponse>;
 
 /// <summary>
-/// Handles one command: loads the aggregate, calls its behavior and commits through
-/// <see cref="Persistence.IUnitOfWork"/>. Logging, validation and transactions are added
-/// around it as DI decorators, so no mediator library is needed.
+/// Handles one command: loads the aggregate, calls its behavior and returns the result.
+/// Handlers never save. Logging, validation and the transaction (which commits through
+/// <see cref="Persistence.IUnitOfWork"/> only on success) are DI decorators around the handler,
+/// so no mediator library is needed.
 /// </summary>
 public interface ICommandHandler<in TCommand>
     where TCommand : ICommand

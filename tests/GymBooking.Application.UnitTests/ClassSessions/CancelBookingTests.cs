@@ -25,14 +25,14 @@ public sealed class CancelBookingTests
     }
 
     [Fact]
-    public async Task Handle_SomeoneElsesBooking_IsForbidden()
+    public async Task Handle_SomeoneElsesBooking_IsReportedAsNotFound_SoIdsCannotBeProbed()
     {
         var session = _world.AddSession();
         var bookingId = session.Book(_world.AddMember(), _world.Gym, TestWorld.Now).Value;
 
         var result = await Handler.HandleAsync(new(session.Id, bookingId, _world.AddMember().Id), TestContext.Current.CancellationToken);
 
-        result.Error.ShouldBe(ClassSessionErrors.NotYourBooking);
+        result.Error.ShouldBe(ClassSessionErrors.BookingNotFound);
         session.Bookings.Single().Status.ShouldBe(BookingStatus.Confirmed);
     }
 
@@ -52,5 +52,30 @@ public sealed class CancelBookingTests
         var result = await Handler.HandleAsync(new(ClassSessionId.New(), BookingId.New(), _world.AddMember().Id), TestContext.Current.CancellationToken);
 
         result.Error.ShouldBe(ClassSessionErrors.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_LeavingTheWaitlist_DoesNotLoadWaitlistedMembers()
+    {
+        var session = _world.AddSession(capacity: 1);
+        session.Book(_world.AddMember(), _world.Gym, TestWorld.Now);
+        var leaver = _world.AddMember();
+        var waitlisted = session.Book(leaver, _world.Gym, TestWorld.Now).Value;
+
+        await Handler.HandleAsync(new(session.Id, waitlisted, leaver.Id), TestContext.Current.CancellationToken);
+
+        _world.Members.GetByIdsCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Handle_ConfirmedBookingInTime_LoadsWaitlistedMembersOnce()
+    {
+        var session = _world.AddSession(capacity: 1);
+        var owner = _world.AddMember();
+        var confirmed = session.Book(owner, _world.Gym, TestWorld.Now).Value;
+
+        await Handler.HandleAsync(new(session.Id, confirmed, owner.Id), TestContext.Current.CancellationToken);
+
+        _world.Members.GetByIdsCalls.ShouldBe(1);
     }
 }

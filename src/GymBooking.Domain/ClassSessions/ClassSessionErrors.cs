@@ -7,10 +7,6 @@ public static class ClassSessionErrors
     public static readonly Error NotFound = Error.NotFound(
         "ClassSession.NotFound", "The class session does not exist.");
 
-    /// <summary>Checked by the application layer: members may only cancel their own bookings.</summary>
-    public static readonly Error NotYourBooking = Error.Forbidden(
-        "ClassSession.NotYourBooking", "Members can only cancel their own bookings.");
-
     public static readonly Error TitleRequired = Error.Validation(
         "ClassSession.TitleRequired", $"A class needs a title of at most {ClassSession.MaxTitleLength} characters.");
 

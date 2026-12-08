@@ -22,6 +22,7 @@ public static class DependencyInjection
 
         // Temporary: replaced by EF Core and SQL Server in v0.2 step 3.
         services.AddSingleton<InMemoryStore>();
+        services.AddScoped<InMemoryRequestLock>();
         services.AddScoped<IGymRepository, InMemoryGymRepository>();
         services.AddScoped<IMemberRepository, InMemoryMemberRepository>();
         services.AddScoped<IClassSessionRepository, InMemoryClassSessionRepository>();
