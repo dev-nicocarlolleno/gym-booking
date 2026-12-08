@@ -13,12 +13,13 @@ public enum ErrorType
 /// <summary>
 /// An expected failure, such as "the session is full". Bugs and infrastructure failures are
 /// exceptions instead. Each aggregate keeps its errors in a static catalog (for example
-/// <c>ClassSessionErrors</c>) so codes are stable and easy to find.
+/// <c>ClassSessionErrors</c>) so codes are stable and easy to find. Not sealed, so the
+/// Application layer can add a validation error that carries every failed rule.
 /// </summary>
 /// <param name="Code">Stable, machine-readable code, for example <c>ClassSession.Full</c>.</param>
 /// <param name="Description">Human-readable explanation.</param>
 /// <param name="Type">The kind of failure.</param>
-public sealed record Error(string Code, string Description, ErrorType Type)
+public record Error(string Code, string Description, ErrorType Type)
 {
     /// <summary>The absence of an error, carried by successful results.</summary>
     public static readonly Error None = new(string.Empty, string.Empty, ErrorType.Failure);

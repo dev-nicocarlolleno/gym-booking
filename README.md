@@ -7,9 +7,9 @@ Staff schedule sessions and check members in.
 The project exists to show backend design done properly: Clean Architecture, tactical DDD,
 CQRS without a mediator library, and tests that keep the architecture honest.
 
-> **Status: v0.2 in progress.** The domain model is done: gyms, members and class sessions with
-> capacity, waitlist, cancellation and check-in rules, covered by unit tests. Use cases, the
-> database and the API come next. See the [release plan](#release-plan).
+> **Status: v0.2 in progress.** The domain model and the use cases are done: scheduling, booking,
+> cancelling and check-in, each running through a logging, validation and transaction pipeline.
+> The database and the API come next. See the [release plan](#release-plan).
 
 ## Architecture
 

@@ -4,6 +4,9 @@ namespace GymBooking.Domain.Members;
 
 public static class MemberErrors
 {
+    public static readonly Error NotFound = Error.NotFound(
+        "Member.NotFound", "The member does not exist.");
+
     public static readonly Error ExternalUserIdRequired = Error.Validation(
         "Member.ExternalUserIdRequired", "A member must be linked to a user account.");
 

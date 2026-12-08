@@ -1,6 +1,8 @@
 using GymBooking.Api.Errors;
+using GymBooking.Application.Abstractions.Validation;
 using GymBooking.Domain.Abstractions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace GymBooking.Api.Controllers;
 
@@ -15,6 +17,24 @@ public abstract class ApiController : ControllerBase
     protected ObjectResult Problem(Error error)
     {
         ArgumentNullException.ThrowIfNull(error);
+
+        if (error is ValidationError validation)
+        {
+            var modelState = new ModelStateDictionary();
+            foreach (var (field, messages) in validation.ToFieldErrors())
+            {
+                foreach (var message in messages)
+                {
+                    modelState.AddModelError(field, message);
+                }
+            }
+
+            var validationProblem = ProblemDetailsFactory.CreateValidationProblemDetails(
+                HttpContext, modelState, StatusCodes.Status400BadRequest, detail: validation.Description);
+            validationProblem.Extensions[ResultExtensions.ErrorCodeKey] = validation.Code;
+
+            return new ObjectResult(validationProblem) { StatusCode = validationProblem.Status };
+        }
 
         var problem = ProblemDetailsFactory.CreateProblemDetails(
             HttpContext,

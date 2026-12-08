@@ -1,4 +1,5 @@
 using GymBooking.Api.Errors;
+using GymBooking.Application.Abstractions.Validation;
 using GymBooking.Domain.Abstractions;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -27,6 +28,22 @@ public sealed class ErrorMappingTests
         problem.StatusCode.ShouldBe(404);
         problem.ProblemDetails.Detail.ShouldBe("The member was not found.");
         problem.ProblemDetails.Extensions[ResultExtensions.ErrorCodeKey].ShouldBe("Member.NotFound");
+    }
+
+    [Fact]
+    public void ValidationFailure_BecomesValidationProblemWithFieldErrors()
+    {
+        var error = new ValidationError(
+        [
+            Error.Validation("Title", "'Title' must not be empty."),
+            Error.Validation("Capacity", "'Capacity' must be between 1 and 200."),
+        ]);
+
+        var problem = Result.Failure(error).ToProblem().ShouldBeOfType<ValidationProblem>();
+
+        problem.StatusCode.ShouldBe(400);
+        problem.ProblemDetails.Errors.Keys.ShouldBe(["Title", "Capacity"], ignoreOrder: true);
+        problem.ProblemDetails.Extensions[ResultExtensions.ErrorCodeKey].ShouldBe("Validation.Failed");
     }
 
     [Fact]

@@ -4,6 +4,9 @@ namespace GymBooking.Domain.Gyms;
 
 public static class GymErrors
 {
+    public static readonly Error NotFound = Error.NotFound(
+        "Gym.NotFound", "The gym does not exist.");
+
     public static readonly Error NameRequired = Error.Validation(
         "Gym.NameRequired", $"A gym needs a name of at most {Gym.MaxNameLength} characters.");
 

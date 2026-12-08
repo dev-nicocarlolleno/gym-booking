@@ -1,3 +1,4 @@
+using GymBooking.Application.Abstractions.Validation;
 using GymBooking.Domain.Abstractions;
 
 namespace GymBooking.Api.Errors;
@@ -14,6 +15,14 @@ internal static class ResultExtensions
         if (result.IsSuccess)
         {
             throw new InvalidOperationException("A successful result cannot be turned into a problem.");
+        }
+
+        if (result.Error is ValidationError validation)
+        {
+            return TypedResults.ValidationProblem(
+                validation.ToFieldErrors(),
+                detail: validation.Description,
+                extensions: new Dictionary<string, object?> { [ErrorCodeKey] = validation.Code });
         }
 
         return TypedResults.Problem(

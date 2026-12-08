@@ -10,11 +10,12 @@ and keep the code organized so each rule has one obvious home.
 ```
 src/
   GymBooking.Domain/          Abstractions/, Gyms/, Members/, ClassSessions/
-  GymBooking.Application/     Abstractions/Messaging, Abstractions/Persistence; use cases per feature
-  GymBooking.Infrastructure/  Jobs/ now; Persistence/, Queries/, Outbox/, Identity/ later
+  GymBooking.Application/     Abstractions/, Behaviors/ (decorators), ClassSessions/Commands/<UseCase>/
+  GymBooking.Infrastructure/  Jobs/, Persistence/InMemory/ (temporary); EF Core, Queries/, Outbox/, Identity/ later
   GymBooking.Api/             Controllers/, Endpoints/, Errors/, Program.cs
 tests/
   GymBooking.Domain.UnitTests/
+  GymBooking.Application.UnitTests/
   GymBooking.Api.IntegrationTests/
   GymBooking.ArchitectureTests/
 ```
@@ -80,6 +81,40 @@ Any other transition returns `ClassSession.InvalidBookingTransition`.
 
 Every error has a stable code in `GymErrors`, `MemberErrors` or `ClassSessionErrors`.
 
+## Use cases
+
+Each use case is a folder with a command, a validator and a handler:
+
+| Command | Who | What happens |
+| --- | --- | --- |
+| `ScheduleClassSession` | Staff | Puts a class on the timetable; returns its id |
+| `BookClassSession` | Member | Confirms a seat, or a waitlist place when full; returns the booking id |
+| `CancelBooking` | Member | Cancels their own booking; a freed seat goes to the waitlist |
+| `CheckInMember` | Staff | Checks a confirmed member in at the door |
+| `CancelClassSession` | Staff | Cancels the whole class before it starts |
+
+Handlers load aggregates through repository ports, call one domain method and return its
+`Result`. They never save: the pipeline does.
+
+### Pipeline (no mediator library)
+
+Every command handler is wrapped by DI decorators, registered with Scrutor in `AddApplication()`:
+
+```
+Logging  ->  Validation  ->  Transaction  ->  Handler
+```
+
+- **Logging** records the command, its outcome (with the error code on failure) and its duration.
+- **Validation** runs the command's FluentValidation validators. Any failure returns a
+  `ValidationError` listing every broken rule, and the handler never runs.
+- **Transaction** commits through `IUnitOfWork` only when the handler succeeded.
+
+Tests resolve handlers from the real registrations to prove the order, that failures are never
+saved, and that every command has a validator.
+
+Until EF Core arrives (step 3), Infrastructure provides a temporary in-memory store so the app
+can start. It has no transactions or concurrency checks and will be replaced, not extended.
+
 ## Building blocks
 
 | Type | Layer | Purpose |
@@ -92,6 +127,7 @@ Every error has a stable code in `GymErrors`, `MemberErrors` or `ClassSessionErr
 | `ICommandHandler`, `IQueryHandler`, `IDomainEventHandler` | Application | The use case contracts |
 | `IUnitOfWork` | Application | Commits one command's changes and its outbox messages together |
 | `BackgroundJobsOptions` | Infrastructure | Per-job switches, all off by default |
+| `ValidationError` | Application | Every failed validation rule at once; becomes a 400 validation problem |
 | `ApiController`, `ResultExtensions` | Api | One mapping from `Error` to problem responses |
 | `IEndpoint` | Api | Minimal API route groups, discovered at startup |
 | `GlobalExceptionHandler` | Api | Bugs and infrastructure failures become a 500 problem response |
@@ -103,7 +139,8 @@ Value objects are C# records, so there is no `ValueObject` base class.
 - Expected failures are `Result` values with an `Error` from a per-aggregate catalog.
 - `ErrorType` maps to HTTP in one place: Validation 400, Forbidden 403, NotFound 404,
   Conflict 409, anything else 422.
-- Responses are RFC 9457 problem details with an `errorCode` and a `traceId`.
+- Responses are RFC 9457 problem details with an `errorCode` and a `traceId`. A `ValidationError`
+  becomes a validation problem with an `errors` object keyed by field.
 - Exceptions are for bugs and infrastructure failures only.
 
 ## Enforced by tests

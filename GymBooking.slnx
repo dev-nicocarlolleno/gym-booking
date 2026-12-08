@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GymBooking.Api.IntegrationTests/GymBooking.Api.IntegrationTests.csproj" />
+    <Project Path="tests/GymBooking.Application.UnitTests/GymBooking.Application.UnitTests.csproj" />
     <Project Path="tests/GymBooking.ArchitectureTests/GymBooking.ArchitectureTests.csproj" />
     <Project Path="tests/GymBooking.Domain.UnitTests/GymBooking.Domain.UnitTests.csproj" />
   </Folder>

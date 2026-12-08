@@ -16,5 +16,5 @@ work lands.
 | 9 | SQL Server and EF Core | v0.2 |
 | 10 | Keycloak for identity, tenant from a token claim | v0.3 |
 | 11 | [Test library choices](0011-test-libraries.md) | Accepted |
-| 12 | FluentValidation for use-case validation | v0.2 |
+| 12 | [FluentValidation for use-case validation](0012-fluentvalidation.md) | Accepted |
 | 13 | [Azure free-tier hosting; background jobs off by default](0013-free-tier-hosting-jobs-off.md) | Accepted |
